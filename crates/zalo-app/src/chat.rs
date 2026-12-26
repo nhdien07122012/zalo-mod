@@ -3859,7 +3859,7 @@ impl AppCore {
             &json!({
                 "time": now_s,
                 "imei": parts.imei,
-                "computer_name": "Zalux Linux",
+                "computer_name": zalo_core::context::device_name(),
                 "language": "vi",
             }),
             Some(&parts.cookies),

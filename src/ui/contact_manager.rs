@@ -24,7 +24,7 @@ use crate::app::{AppStore, chat_actions, social_actions, spawn_bg};
 use crate::i18n::{Lang, t};
 use crate::ui::common::{fmt_rel_time, now_ms, render_avatar, render_group_avatar};
 use crate::ui::icons::{IconKind, icon};
-use crate::ui::theme::{hex, hexa, palette};
+use crate::ui::theme::{hex, hexa, palette, fpx};
 
 const DAY_MS: i64 = 86_400_000;
 const MONTH_3_MS: i64 = 90 * DAY_MS;
@@ -597,8 +597,12 @@ impl Render for ContactManagerModalView {
         let selected_count = self.selected.len();
 
         let vp = window.viewport_size();
-        let modal_w = (f32::from(vp.width) - 48.0).clamp(520.0, 740.0);
-        let modal_h = (f32::from(vp.height) - 56.0).clamp(440.0, 680.0);
+        let modal_w = (f32::from(vp.width) - 48.0)
+            .clamp(520.0, crate::ui::theme::scale_f32(740.0).max(520.0))
+            .min((f32::from(vp.width) - 24.0).max(320.0));
+        let modal_h = (f32::from(vp.height) - 56.0)
+            .clamp(440.0, crate::ui::theme::scale_f32(680.0).max(440.0))
+            .min((f32::from(vp.height) - 24.0).max(320.0));
 
         // --- Header bo tròn 2 góc trên ---
         let header = div()
@@ -635,7 +639,7 @@ impl Render for ContactManagerModalView {
                             .gap(px(1.0))
                             .child(
                                 div()
-                                    .text_size(px(15.5))
+                                    .text_size(fpx(15.5))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(pal.text)
                                     .child(if mode == 0 {
@@ -646,7 +650,7 @@ impl Render for ContactManagerModalView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .text_color(pal.muted)
                                     .child(if mode == 0 {
                                         format!(
@@ -754,7 +758,7 @@ impl Render for ContactManagerModalView {
                     .bg(if active { pal.accent_soft } else { pal.surface2 })
                     .border_1()
                     .border_color(if active { pal.accent } else { pal.border })
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(if active {
                         FontWeight::SEMIBOLD
                     } else {
@@ -787,7 +791,7 @@ impl Render for ContactManagerModalView {
                     .bg(if all_lb_active { pal.surface3 } else { pal.surface2 })
                     .border_1()
                     .border_color(if all_lb_active { pal.border_strong } else { pal.border })
-                    .text_size(px(11.0))
+                    .text_size(fpx(11.0))
                     .text_color(if all_lb_active { pal.text } else { pal.muted })
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -813,7 +817,7 @@ impl Render for ContactManagerModalView {
                         .flex()
                         .items_center()
                         .gap(px(5.0))
-                        .text_size(px(11.0))
+                        .text_size(fpx(11.0))
                         .text_color(if active { pal.accent_fg } else { pal.text2 })
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -875,8 +879,8 @@ impl Render for ContactManagerModalView {
                     .child(
                         div()
                             .id("cm-sort-btn")
-                            .h(px(32.0))
-                            .px(px(10.0))
+                            .h(crate::ui::theme::spx(32.0))
+                            .px(crate::ui::theme::spx(10.0))
                             .rounded(px(9.0))
                             .bg(pal.surface)
                             .border_1()
@@ -884,7 +888,7 @@ impl Render for ContactManagerModalView {
                             .flex()
                             .items_center()
                             .gap(px(5.0))
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.text2)
                             .cursor_pointer()
@@ -964,7 +968,7 @@ impl Render for ContactManagerModalView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pal.text2)
                                     .child(format!(
@@ -997,7 +1001,7 @@ impl Render for ContactManagerModalView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(13.0))
+                    .text_size(fpx(13.0))
                     .text_color(pal.muted)
                     .child(t(
                         lang,
@@ -1013,7 +1017,7 @@ impl Render for ContactManagerModalView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(13.0))
+                    .text_size(fpx(13.0))
                     .text_color(pal.muted)
                     .child(t(
                         lang,
@@ -1103,7 +1107,7 @@ impl Render for ContactManagerModalView {
                     .min_w_0()
                     .child(
                         div()
-                            .text_size(px(13.0))
+                            .text_size(fpx(13.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .truncate()
@@ -1116,7 +1120,7 @@ impl Render for ContactManagerModalView {
                             .py(px(1.0))
                             .rounded_full()
                             .bg(pal.surface3)
-                            .text_size(px(10.0))
+                            .text_size(fpx(10.0))
                             .text_color(pal.muted)
                             .flex_shrink_0()
                             .child(format!("{} TV", row.member_count)),
@@ -1136,7 +1140,7 @@ impl Render for ContactManagerModalView {
                             .items_center()
                             .gap(px(4.0))
                             .flex_shrink_0()
-                            .text_size(px(10.0))
+                            .text_size(fpx(10.0))
                             .text_color(pal.text2)
                             .child(div().size(px(6.0)).rounded(px(3.0)).bg(c))
                             .child(ltxt.clone()),
@@ -1209,7 +1213,7 @@ impl Render for ContactManagerModalView {
                                 .child(name_line)
                                 .child(
                                     div()
-                                        .text_size(px(11.5))
+                                        .text_size(fpx(11.5))
                                         .text_color(if row.total_msgs == 0 {
                                             hex(0xf59e0b)
                                         } else {
@@ -1346,7 +1350,7 @@ impl Render for ContactManagerModalView {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pal.text)
                                 .truncate()
@@ -1360,7 +1364,7 @@ impl Render for ContactManagerModalView {
                                     .py(px(4.0))
                                     .rounded(px(7.0))
                                     .bg(hexa(0xf05d67, 0.16))
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(pal.danger)
                                     .cursor_pointer()
@@ -1382,7 +1386,7 @@ impl Render for ContactManagerModalView {
                                     .py(px(4.0))
                                     .rounded(px(7.0))
                                     .bg(pal.surface2)
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .text_color(pal.text2)
                                     .cursor_pointer()
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -1416,7 +1420,7 @@ impl Render for ContactManagerModalView {
                 .when(!prog.last_error.is_empty(), |el| {
                     el.child(
                         div()
-                            .text_size(px(11.0))
+                            .text_size(fpx(11.0))
                             .text_color(pal.danger)
                             .truncate()
                             .child(prog.last_error.clone()),
@@ -1464,7 +1468,7 @@ impl Render for ContactManagerModalView {
                     )
                     .child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.text2)
                             .child(label),
                     )
@@ -1519,7 +1523,7 @@ impl Render for ContactManagerModalView {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.danger)
                                 .child(format!(
@@ -1543,7 +1547,7 @@ impl Render for ContactManagerModalView {
                                         .bg(pal.surface)
                                         .border_1()
                                         .border_color(pal.border)
-                                        .text_size(px(12.0))
+                                        .text_size(fpx(12.0))
                                         .text_color(pal.text2)
                                         .cursor_pointer()
                                         .on_click(cx.listener(|this, _, _, cx| {
@@ -1560,7 +1564,7 @@ impl Render for ContactManagerModalView {
                                         .py(px(5.0))
                                         .rounded(px(8.0))
                                         .bg(pal.danger)
-                                        .text_size(px(12.0))
+                                        .text_size(fpx(12.0))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(hex(0xffffff))
                                         .cursor_pointer()
@@ -1588,7 +1592,7 @@ impl Render for ContactManagerModalView {
                         .gap(px(8.0))
                         .child(
                             div()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .text_color(pal.muted)
                                 .child(if selected_count > 0 {
                                     format!(
@@ -1631,7 +1635,7 @@ impl Render for ContactManagerModalView {
                                         .flex()
                                         .items_center()
                                         .gap(px(5.0))
-                                        .text_size(px(12.0))
+                                        .text_size(fpx(12.0))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(if can_run { pal.text } else { pal.faint })
                                         .when(can_run, |el| {
@@ -1678,7 +1682,7 @@ impl Render for ContactManagerModalView {
                                         .flex()
                                         .items_center()
                                         .gap(px(5.0))
-                                        .text_size(px(12.0))
+                                        .text_size(fpx(12.0))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(if can_run { pal.danger } else { pal.faint })
                                         .when(can_run, |el| {

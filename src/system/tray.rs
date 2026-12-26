@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
-const TRAY_TITLE: &str = "Zalux";
+const TRAY_TITLE: &str = "Zalo";
 const ORDERING: Ordering = Ordering::SeqCst;
 
 static BADGE_TOTAL: AtomicI64 = AtomicI64::new(0);
@@ -372,7 +372,7 @@ mod platform {
             let lang = Lang::from_code(&settings.lang);
             vec![
                 StandardItem {
-                    label: t(lang, "Mở Zalux", "Open Zalux").to_string(),
+                    label: t(lang, "Mở Zalo", "Open Zalo").to_string(),
                     activate: Box::new(|this: &mut Self| {
                         this.emit(json!({ "action": "show-main" }));
                     }),
@@ -454,6 +454,8 @@ mod platform {
 #[cfg(target_os = "windows")]
 mod platform {
     use std::ptr;
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::{Mutex, OnceLock};
 
     use serde_json::json;
     use tracing::warn;
@@ -464,12 +466,12 @@ mod platform {
     };
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Shell::{
-        NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
-        Shell_NotifyIconW,
+        NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_NOSOUND, NIIF_USER, NIM_ADD, NIM_DELETE,
+        NIM_MODIFY, NIN_BALLOONUSERCLICK, NOTIFYICONDATAW, Shell_NotifyIconW,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
-        DestroyIcon, DestroyMenu, DispatchMessageW, GetCursorPos, GetMessageW, HICON,
+        DestroyIcon, DestroyMenu, DispatchMessageW, FindWindowW, GetCursorPos, GetMessageW, HICON,
         HWND_MESSAGE, ICONINFO, MF_SEPARATOR, MF_STRING, MSG, PostMessageW, PostQuitMessage,
         RegisterClassW, SetForegroundWindow, SetTimer, TPM_BOTTOMALIGN, TPM_LEFTALIGN,
         TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_DESTROY,
@@ -484,22 +486,65 @@ mod platform {
     use crate::i18n::{Lang, t};
     use crate::system::{EventTx, window_state};
 
+    pub(super) const TRAY_WND_CLASS: &str = "ZaluxTrayMessageWindow";
     const WM_TRAYICON: u32 = WM_USER + 1;
+    pub(super) const WM_SHOW_MAIN_EXTERNAL: u32 = WM_USER + 2;
+    const WM_SHOW_BALLOON: u32 = WM_USER + 3;
     const TRAY_UID: u32 = 1;
     const TIMER_SYNC_ID: usize = 1;
     const CMD_SHOW_MAIN: usize = 1001;
     const CMD_SETTINGS: usize = 1002;
     const CMD_QUIT: usize = 1003;
 
+    static TRAY_HWND: AtomicUsize = AtomicUsize::new(0);
+    static PENDING_BALLOON: OnceLock<Mutex<Option<(String, String, Option<String>)>>> =
+        OnceLock::new();
+    static LAST_BALLOON_THREAD: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+
+    fn pending_balloon() -> &'static Mutex<Option<(String, String, Option<String>)>> {
+        PENDING_BALLOON.get_or_init(|| Mutex::new(None))
+    }
+
+    fn last_balloon_thread() -> &'static Mutex<Option<String>> {
+        LAST_BALLOON_THREAD.get_or_init(|| Mutex::new(None))
+    }
+
     fn wide_nul(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
-    fn write_tip(dst: &mut [u16; 128], text: &str) {
+    fn write_wide_buf(dst: &mut [u16], text: &str) {
         dst.fill(0);
-        for (i, u) in text.encode_utf16().take(127).enumerate() {
+        let max_len = dst.len().saturating_sub(1);
+        for (i, u) in text.encode_utf16().take(max_len).enumerate() {
             dst[i] = u;
         }
+    }
+
+    pub fn wake_existing_instance() {
+        let class_name = wide_nul(TRAY_WND_CLASS);
+        unsafe {
+            let hwnd = FindWindowW(class_name.as_ptr(), ptr::null());
+            if !hwnd.is_null() {
+                let _ = PostMessageW(hwnd, WM_SHOW_MAIN_EXTERNAL, 0, 0);
+            }
+        }
+    }
+
+    pub(super) fn show_balloon(title: &str, body: &str, thread_id: Option<String>) -> bool {
+        if !TRAY_ALIVE.load(ORDERING) {
+            return false;
+        }
+        let hwnd = TRAY_HWND.load(ORDERING) as HWND;
+        if hwnd.is_null() {
+            return false;
+        }
+        if let Ok(mut slot) = pending_balloon().lock() {
+            *slot = Some((title.to_string(), body.to_string(), thread_id));
+        } else {
+            return false;
+        }
+        unsafe { PostMessageW(hwnd, WM_SHOW_BALLOON, 0, 0) != 0 }
     }
 
     fn emit_action(payload: serde_json::Value) {
@@ -511,19 +556,19 @@ mod platform {
         }
     }
 
-    unsafe fn create_hicon_32(base_rgba: &[u8], unread: i64) -> HICON {
+    unsafe fn create_hicon_from_rgba(base_rgba: &[u8], icon_size: usize, unread: i64) -> HICON {
         let mut rgba = base_rgba.to_vec();
         let lbl = badge_label(unread);
         if !lbl.is_empty() {
-            bake_badge(&mut rgba, TRAY_ICON_SIZE, &lbl);
+            bake_badge(&mut rgba, icon_size, &lbl);
         }
         let bgra = rgba_to_premultiplied_bgra(&rgba);
 
         let mut bmi: BITMAPINFO = core::mem::zeroed();
         bmi.bmiHeader = BITMAPINFOHEADER {
             biSize: core::mem::size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: TRAY_ICON_SIZE as i32,
-            biHeight: -(TRAY_ICON_SIZE as i32), // top-down DIB
+            biWidth: icon_size as i32,
+            biHeight: -(icon_size as i32), // top-down DIB
             biPlanes: 1,
             biBitCount: 32,
             biCompression: BI_RGB,
@@ -548,10 +593,11 @@ mod platform {
         }
         ptr::copy_nonoverlapping(bgra.as_ptr(), bits as *mut u8, bgra.len());
 
-        let mask_bytes = vec![0u8; (TRAY_ICON_SIZE * TRAY_ICON_SIZE) / 8];
+        let mask_len = ((icon_size * icon_size) + 7) / 8;
+        let mask_bytes = vec![0u8; mask_len];
         let hbm_mask = CreateBitmap(
-            TRAY_ICON_SIZE as i32,
-            TRAY_ICON_SIZE as i32,
+            icon_size as i32,
+            icon_size as i32,
             1,
             1,
             mask_bytes.as_ptr() as *const core::ffi::c_void,
@@ -574,6 +620,13 @@ mod platform {
         hicon
     }
 
+    pub unsafe fn create_hicon_for_size(size: usize, unread: i64) -> HICON {
+        let Some((base_rgba, s)) = base_icon_rgba(size) else {
+            return ptr::null_mut();
+        };
+        create_hicon_from_rgba(&base_rgba, s, unread)
+    }
+
     unsafe fn show_context_menu(hwnd: HWND) {
         let settings = window_state::settings();
         let lang = Lang::from_code(&settings.lang);
@@ -581,7 +634,7 @@ mod platform {
         if hmenu.is_null() {
             return;
         }
-        let lbl_open = wide_nul(t(lang, "Mở Zalux", "Open Zalux"));
+        let lbl_open = wide_nul(t(lang, "Mở Zalo", "Open Zalo"));
         let lbl_settings = wide_nul(t(lang, "Cài đặt", "Settings"));
         let lbl_quit = wide_nul(t(lang, "Thoát", "Quit"));
 
@@ -633,7 +686,22 @@ mod platform {
                     emit_action(json!({ "action": "show-main" }));
                 } else if ev == WM_RBUTTONUP {
                     show_context_menu(hwnd);
+                } else if ev == NIN_BALLOONUSERCLICK {
+                    let tid = last_balloon_thread()
+                        .lock()
+                        .ok()
+                        .and_then(|g| g.clone())
+                        .filter(|s| !s.is_empty());
+                    if let Some(thread_id) = tid {
+                        emit_action(json!({ "action": "open-thread", "thread_id": thread_id }));
+                    } else {
+                        emit_action(json!({ "action": "show-main" }));
+                    }
                 }
+                0
+            }
+            WM_SHOW_MAIN_EXTERNAL => {
+                emit_action(json!({ "action": "show-main" }));
                 0
             }
             WM_DESTROY => {
@@ -653,7 +721,7 @@ mod platform {
             .name("zalux-win32-tray".into())
             .spawn(move || unsafe {
                 let hinst = GetModuleHandleW(ptr::null());
-                let class_name = wide_nul("ZaluxTrayMessageWindow");
+                let class_name = wide_nul(TRAY_WND_CLASS);
                 let wc = WNDCLASSW {
                     lpfnWndProc: Some(wnd_proc),
                     hInstance: hinst,
@@ -682,7 +750,7 @@ mod platform {
                 }
 
                 let mut current_unread = unread_total();
-                let mut current_icon = create_hicon_32(&base_rgba, current_unread);
+                let mut current_icon = create_hicon_from_rgba(&base_rgba, TRAY_ICON_SIZE, current_unread);
                 let mut nid: NOTIFYICONDATAW = core::mem::zeroed();
                 nid.cbSize = core::mem::size_of::<NOTIFYICONDATAW>() as u32;
                 nid.hWnd = hwnd;
@@ -690,7 +758,7 @@ mod platform {
                 nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
                 nid.uCallbackMessage = WM_TRAYICON;
                 nid.hIcon = current_icon;
-                write_tip(&mut nid.szTip, &window_title(current_unread));
+                write_wide_buf(&mut nid.szTip, &window_title(current_unread));
 
                 if Shell_NotifyIconW(NIM_ADD, &nid) == 0 {
                     if !current_icon.is_null() {
@@ -701,12 +769,29 @@ mod platform {
                 }
 
                 BADGE_DIRTY.store(false, ORDERING);
+                TRAY_HWND.store(hwnd as usize, ORDERING);
                 TRAY_ALIVE.store(true, ORDERING);
                 note_installed();
                 SetTimer(hwnd, TIMER_SYNC_ID, 350, None);
 
                 let mut msg: MSG = core::mem::zeroed();
                 while GetMessageW(&mut msg, ptr::null_mut(), 0, 0) > 0 {
+                    if msg.message == WM_SHOW_BALLOON {
+                        let popped = pending_balloon().lock().ok().and_then(|mut g| g.take());
+                        if let Some((title, body, thread_id)) = popped {
+                            if let Ok(mut last) = last_balloon_thread().lock() {
+                                *last = thread_id;
+                            }
+                            let mut balloon = nid;
+                            balloon.uFlags = NIF_INFO;
+                            write_wide_buf(&mut balloon.szInfoTitle, &title);
+                            write_wide_buf(&mut balloon.szInfo, &body);
+                            balloon.dwInfoFlags = NIIF_USER | NIIF_NOSOUND;
+                            balloon.hBalloonIcon = current_icon;
+                            Shell_NotifyIconW(NIM_MODIFY, &balloon);
+                        }
+                        continue;
+                    }
                     if msg.message == WM_TIMER && msg.wParam == TIMER_SYNC_ID {
                         if crate::system::is_quitting() {
                             break;
@@ -717,12 +802,13 @@ mod platform {
                             let next_unread = unread_total();
                             if next_unread != current_unread {
                                 current_unread = next_unread;
-                                let next_icon = create_hicon_32(&base_rgba, current_unread);
+                                let next_icon =
+                                    create_hicon_from_rgba(&base_rgba, TRAY_ICON_SIZE, current_unread);
                                 if !next_icon.is_null() {
                                     let prev_icon = current_icon;
                                     current_icon = next_icon;
                                     nid.hIcon = current_icon;
-                                    write_tip(&mut nid.szTip, &window_title(current_unread));
+                                    write_wide_buf(&mut nid.szTip, &window_title(current_unread));
                                     Shell_NotifyIconW(NIM_MODIFY, &nid);
                                     if !prev_icon.is_null() {
                                         DestroyIcon(prev_icon);
@@ -735,6 +821,7 @@ mod platform {
                     DispatchMessageW(&msg);
                 }
 
+                TRAY_HWND.store(0, ORDERING);
                 TRAY_ALIVE.store(false, ORDERING);
                 Shell_NotifyIconW(NIM_DELETE, &nid);
                 if !current_icon.is_null() {
@@ -756,6 +843,22 @@ mod platform {
 
 pub use platform::install;
 
+#[cfg(target_os = "windows")]
+pub use platform::{create_hicon_for_size, wake_existing_instance};
+
+/// Hiển thị thông báo balloon tương tác qua khay hệ thống Windows (bấm để mở đúng hội thoại).
+pub fn show_balloon_notification(title: &str, body: &str, thread_id: Option<String>) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        platform::show_balloon(title, body, thread_id)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (title, body, thread_id);
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -772,8 +875,8 @@ mod tests {
 
     #[test]
     fn window_title_with_badge() {
-        assert_eq!(window_title(0), "Zalux");
-        assert_eq!(window_title(3), "(3) Zalux");
+        assert_eq!(window_title(0), "Zalo");
+        assert_eq!(window_title(3), "(3) Zalo");
     }
 
     fn blank(size: usize) -> Vec<u8> {

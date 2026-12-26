@@ -25,7 +25,7 @@ use crate::api;
 use crate::app::{AppEvent, AppStore, media_cache};
 use crate::i18n::{self, Lang};
 use crate::ui::icons::{IconKind, icon};
-use crate::ui::theme::{Palette, hex, hexa};
+use crate::ui::theme::{Palette, fpx, hex, hexa, scale_f32, spx};
 
 #[allow(unused_imports)]
 pub use crate::ui::media::{MediaKind, MediaSrc, media_src};
@@ -1450,8 +1450,9 @@ fn hash_text_seed(text: &str) -> u64 {
 /// Dựng văn bản tin nhắn có nhúng sprite emoji Zalo (`api::tokenize_emoji`) và tự động
 /// nhận diện liên kết `http://` / `https://` (gồm `meet.google.com`, v.v.) thành liên kết bấm được.
 pub fn render_rich_text(text: &str, font_px: f32, color: Hsla, pal: Palette) -> AnyElement {
+    let font_px = scale_f32(font_px);
     let seed = hash_text_seed(text);
-    let emoji_px = (font_px * 1.28).round().clamp(16.0, 26.0);
+    let emoji_px = (font_px * 1.28).round().max(scale_f32(16.0));
     let line_h = px((font_px * 1.46).round());
 
     let mut col = div()
@@ -1587,6 +1588,7 @@ pub fn render_inline_preview_text(
     weight: FontWeight,
     cx: &mut App,
 ) -> AnyElement {
+    let font_px = scale_f32(font_px);
     let flat: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if flat.is_empty() {
         return div().flex_1().min_w(px(0.0)).into_any_element();
@@ -1607,7 +1609,7 @@ pub fn render_inline_preview_text(
             .into_any_element();
     }
 
-    let emo_px = (font_px + 2.5).clamp(13.5, 18.0);
+    let emo_px = (font_px + scale_f32(2.5)).max(scale_f32(13.5));
     let mut row = div()
         .flex_1()
         .min_w(px(0.0))
@@ -1664,12 +1666,12 @@ pub fn pill_badge(label: impl Into<SharedString>, bg: Hsla, fg: Hsla) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .px(px(7.0))
-        .py(px(2.0))
+        .px(spx(7.0))
+        .py(spx(2.0))
         .rounded_full()
         .bg(bg)
         .text_color(fg)
-        .text_size(px(11.0))
+        .text_size(fpx(11.0))
         .font_weight(FontWeight::SEMIBOLD)
         .whitespace_nowrap()
         .child(label.into())
@@ -1683,22 +1685,22 @@ pub fn count_badge(label: impl Into<SharedString>, bg: Hsla, fg: Hsla, glow: boo
     let is_single = text.chars().count() <= 1;
     let mut d = div()
         .flex_shrink_0()
-        .h(px(17.0))
-        .min_w(px(17.0))
+        .h(spx(17.0))
+        .min_w(spx(17.0))
         .rounded_full()
         .bg(bg)
         .flex()
         .items_center()
         .justify_center()
         .text_color(fg)
-        .text_size(px(10.0))
-        .line_height(px(10.0))
+        .text_size(fpx(10.0))
+        .line_height(fpx(10.0))
         .font_weight(FontWeight::BOLD)
         .whitespace_nowrap();
     if is_single {
-        d = d.w(px(17.0));
+        d = d.w(spx(17.0));
     } else {
-        d = d.px(px(5.0));
+        d = d.px(spx(5.0));
     }
     if glow {
         d = d.shadow(vec![BoxShadow {
@@ -1785,13 +1787,13 @@ pub fn modal_header(
         .items_center()
         .justify_between()
         .w_full()
-        .px(px(16.0))
-        .py(px(12.0))
+        .px(spx(16.0))
+        .py(spx(12.0))
         .border_b_1()
         .border_color(pal.border)
         .child(
             div()
-                .text_size(px(15.0))
+                .text_size(fpx(15.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pal.text)
                 .truncate()
@@ -1800,7 +1802,7 @@ pub fn modal_header(
         .child(
             div()
                 .id(close_id)
-                .size(px(28.0))
+                .size(spx(28.0))
                 .rounded(px(7.0))
                 .flex()
                 .items_center()
@@ -1846,14 +1848,14 @@ pub fn action_btn(
         .flex()
         .items_center()
         .justify_center()
-        .px(px(13.0))
-        .py(px(7.0))
+        .px(spx(13.0))
+        .py(spx(7.0))
         .rounded(px(9.0))
         .bg(bg)
         .border_1()
         .border_color(border)
         .text_color(fg)
-        .text_size(px(13.0))
+        .text_size(fpx(13.0))
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()
         .cursor_pointer()
@@ -1875,7 +1877,7 @@ pub fn icon_btn(
     pal: Palette,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let btn_sz = (size + 14.0).max(28.0);
+    let btn_sz = spx((size + 14.0).max(28.0));
     let bg = if active {
         pal.accent_soft
     } else {
@@ -1890,7 +1892,7 @@ pub fn icon_btn(
 
     div()
         .id(id)
-        .size(px(btn_sz))
+        .size(btn_sz)
         .rounded(px(9.0))
         .bg(bg)
         .flex()
@@ -1939,11 +1941,11 @@ pub fn toast_banner(text: &str, error: bool, pal: Palette) -> AnyElement {
                 .border_1()
                 .border_color(border)
                 .shadow_lg()
-                .max_w(px(460.0))
-                .child(div().size(px(8.0)).rounded_full().bg(indicator).flex_shrink_0())
+                .max_w(spx(460.0))
+                .child(div().size(spx(8.0)).rounded_full().bg(indicator).flex_shrink_0())
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(pal.text)
                         .child(text.to_string()),

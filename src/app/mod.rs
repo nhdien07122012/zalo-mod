@@ -14,6 +14,7 @@ pub mod video_player;
 
 use std::future::Future;
 use std::path::Path;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
@@ -22,6 +23,7 @@ pub use types::*;
 
 static TOKIO_RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 static DISPLAY_INFO: OnceLock<Mutex<DisplayInfo>> = OnceLock::new();
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
 static LAST_MALLOC_TRIM_SECS: AtomicI64 = AtomicI64::new(0);
 
 /// Tokio multi-thread runtime dùng chung cho mọi lệnh `api::*` / HTTP / SQLite / Call.
@@ -137,7 +139,7 @@ pub fn copy_to_clipboard(text: &str) -> bool {
 /// Trên Linux ưu tiên `wl-copy --type image/png` (Wayland) / `xclip -t image/png` (X11) vì giữ
 /// quyền sở hữu clipboard ngay cả sau khi trả về; fallback `arboard` giữ kết nối sống trong process.
 pub fn copy_image_to_clipboard(
-    png_bytes: &[u8],
+    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))] png_bytes: &[u8],
     width: usize,
     height: usize,
     rgba: Vec<u8>,
@@ -199,8 +201,164 @@ pub fn copy_image_to_clipboard(
     false
 }
 
-/// Đọc ảnh hoặc danh sách file từ clipboard (hỗ trợ Wayland `wl-paste` / `arboard`).
+/// Tách phần HTML hữu ích từ định dạng Windows `CF_HTML` (`HTML Format`).
+pub fn extract_win_cf_html(raw: &str) -> Option<String> {
+    fn header_offset(raw: &str, key: &str) -> Option<usize> {
+        for line in raw.lines() {
+            let line = line.trim_end_matches('\r');
+            if let Some(rest) = line.strip_prefix(key) {
+                if let Ok(val) = rest.trim().parse::<usize>() {
+                    return Some(val);
+                }
+            }
+            if line.is_empty() || line.starts_with('<') {
+                break;
+            }
+        }
+        None
+    }
+    fn slice_utf8(raw: &str, start: usize, end: usize) -> Option<&str> {
+        if start < end
+            && end <= raw.len()
+            && raw.is_char_boundary(start)
+            && raw.is_char_boundary(end)
+        {
+            let s = raw[start..end].trim();
+            if !s.is_empty() {
+                return Some(s);
+            }
+        }
+        None
+    }
+
+    if let (Some(start), Some(end)) = (
+        header_offset(raw, "StartFragment:"),
+        header_offset(raw, "EndFragment:"),
+    ) {
+        if let Some(s) = slice_utf8(raw, start, end) {
+            return Some(s.to_string());
+        }
+    }
+
+    const START_MARK: &str = "<!--StartFragment-->";
+    const END_MARK: &str = "<!--EndFragment-->";
+    if let (Some(a), Some(b)) = (raw.find(START_MARK), raw.find(END_MARK)) {
+        let s = a + START_MARK.len();
+        if s < b {
+            let inner = raw[s..b].trim();
+            if !inner.is_empty() {
+                return Some(inner.to_string());
+            }
+        }
+    }
+
+    if let (Some(start), Some(end)) = (
+        header_offset(raw, "StartHTML:"),
+        header_offset(raw, "EndHTML:"),
+    ) {
+        if let Some(s) = slice_utf8(raw, start, end) {
+            return Some(s.to_string());
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+struct ClipboardGuard;
+
+#[cfg(target_os = "windows")]
+impl Drop for ClipboardGuard {
+    fn drop(&mut self) {
+        unsafe {
+            windows_sys::Win32::System::DataExchange::CloseClipboard();
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn read_windows_clipboard_files() -> Option<Vec<String>> {
+    use windows_sys::Win32::System::DataExchange::{GetClipboardData, OpenClipboard};
+    use windows_sys::Win32::System::Ole::CF_HDROP;
+    use windows_sys::Win32::UI::Shell::{DragQueryFileW, HDROP};
+
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return None;
+        }
+        let _guard = ClipboardGuard;
+        let handle = GetClipboardData(CF_HDROP as u32);
+        if handle.is_null() {
+            return None;
+        }
+        let hdrop = handle as HDROP;
+        let count = DragQueryFileW(hdrop, 0xFFFF_FFFF, std::ptr::null_mut(), 0).min(64);
+        if count == 0 {
+            return None;
+        }
+        let mut paths = Vec::with_capacity(count as usize);
+        for i in 0..count {
+            let len = DragQueryFileW(hdrop, i, std::ptr::null_mut(), 0);
+            if len == 0 {
+                continue;
+            }
+            let mut buf = vec![0u16; len as usize + 1];
+            let copied = DragQueryFileW(hdrop, i, buf.as_mut_ptr(), len + 1);
+            if copied > 0 {
+                let p = String::from_utf16_lossy(&buf[..copied as usize]);
+                if Path::new(&p).is_file() {
+                    paths.push(p);
+                }
+            }
+        }
+        (!paths.is_empty()).then_some(paths)
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn read_windows_clipboard_html() -> Option<String> {
+    use windows_sys::Win32::System::DataExchange::{
+        GetClipboardData, OpenClipboard, RegisterClipboardFormatW,
+    };
+    use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+
+    const MAX_HTML_BYTES: usize = 4 * 1024 * 1024;
+    let fmt_name: Vec<u16> = "HTML Format\0".encode_utf16().collect();
+    unsafe {
+        let fmt = RegisterClipboardFormatW(fmt_name.as_ptr());
+        if fmt == 0 {
+            return None;
+        }
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return None;
+        }
+        let _guard = ClipboardGuard;
+        let handle = GetClipboardData(fmt);
+        if handle.is_null() {
+            return None;
+        }
+        let size = GlobalSize(handle).min(MAX_HTML_BYTES);
+        if size == 0 {
+            return None;
+        }
+        let ptr = GlobalLock(handle) as *const u8;
+        if ptr.is_null() {
+            return None;
+        }
+        let slice = std::slice::from_raw_parts(ptr, size);
+        let len = slice.iter().position(|&b| b == 0).unwrap_or(size);
+        let raw = String::from_utf8_lossy(&slice[..len]).into_owned();
+        GlobalUnlock(handle);
+        extract_win_cf_html(&raw)
+    }
+}
+
+/// Đọc ảnh hoặc danh sách file từ clipboard (hỗ trợ Windows `CF_HDROP`, Wayland `wl-paste`, `arboard`).
 pub fn read_clipboard_media() -> Option<Vec<String>> {
+    // 0. Windows: ưu tiên danh sách file copy từ File Explorer (`CF_HDROP`).
+    #[cfg(target_os = "windows")]
+    if let Some(paths) = read_windows_clipboard_files() {
+        return Some(paths);
+    }
     // 1. Thử đọc ảnh qua arboard trước (đa nền tảng).
     if let Ok(mut cb) = arboard::Clipboard::new() {
         if let Ok(img) = cb.get_image() {
@@ -257,6 +415,10 @@ pub fn read_clipboard_media() -> Option<Vec<String>> {
 /// Đọc dữ liệu HTML có định dạng (`text/html`) từ clipboard hệ thống để hỗ trợ dán văn bản
 /// giàu định dạng (từ trình duyệt, trình soạn thảo văn bản, tài liệu trực tuyến…) vào chế độ Rich Text (`Aa`).
 pub fn read_clipboard_html() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    if let Some(html) = read_windows_clipboard_html() {
+        return Some(html);
+    }
     #[cfg(target_os = "linux")]
     {
         use std::process::Command;
@@ -482,4 +644,40 @@ pub fn reveal_in_folder(path: &str) {
 
 pub fn is_openable_local(path: &str) -> bool {
     !path.trim().is_empty() && Path::new(path.trim()).exists()
+}
+
+#[cfg(test)]
+mod clipboard_tests {
+    use super::extract_win_cf_html;
+
+    #[test]
+    fn extract_win_cf_html_reads_fragment_offsets_with_utf8() {
+        let frag = "<b>Xin chào</b>";
+        let prefix = "<html><body><!--StartFragment-->";
+        let suffix = "<!--EndFragment--></body></html>";
+        let header_placeholder =
+            "Version:0.9\r\nStartHTML:00000000\r\nEndHTML:00000000\r\nStartFragment:00000000\r\nEndFragment:00000000\r\n";
+        let start_html = header_placeholder.len();
+        let start_frag = start_html + prefix.len();
+        let end_frag = start_frag + frag.len();
+        let end_html = end_frag + suffix.len();
+        let raw = format!(
+            "Version:0.9\r\nStartHTML:{start_html:08}\r\nEndHTML:{end_html:08}\r\nStartFragment:{start_frag:08}\r\nEndFragment:{end_frag:08}\r\n{prefix}{frag}{suffix}"
+        );
+        assert_eq!(extract_win_cf_html(&raw).as_deref(), Some(frag));
+    }
+
+    #[test]
+    fn extract_win_cf_html_falls_back_to_markers_and_start_html() {
+        let marked = "Version:0.9\r\nStartFragment:999\r\nEndFragment:100\r\n<!--StartFragment--><i>Test</i><!--EndFragment-->";
+        assert_eq!(extract_win_cf_html(marked).as_deref(), Some("<i>Test</i>"));
+
+        let html_only = "<p>Hello</p>";
+        let hdr = format!(
+            "Version:0.9\r\nStartHTML:00000051\r\nEndHTML:{:08}\r\n{html_only}",
+            51 + html_only.len()
+        );
+        assert_eq!(extract_win_cf_html(&hdr).as_deref(), Some(html_only));
+        assert_eq!(extract_win_cf_html("   "), None);
+    }
 }

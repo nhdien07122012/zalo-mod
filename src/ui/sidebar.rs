@@ -38,12 +38,17 @@ use crate::ui::common::{
     render_inline_preview_text,
 };
 use crate::ui::icons::{IconKind, icon};
-use crate::ui::theme::{Palette, hex, hexa, palette};
+use crate::ui::theme::{Palette, fpx, hex, hexa, palette, spx, ui_scale};
 
-/// Chiều cao cố định mỗi dòng hội thoại trong `uniform_list` (khớp `.thread` + dòng reaction thứ 3).
+/// Chiều cao cố định mỗi dòng hội thoại trong `uniform_list` (tự phóng theo % scale).
 const THREAD_ROW_HEIGHT_PX: f32 = 66.0;
 const SIDEBAR_WIDTH_PX: f32 = 320.0;
 const SIDEBAR_COMPACT_WIDTH_PX: f32 = 260.0;
+
+#[inline]
+fn thread_row_height_px() -> f32 {
+    (THREAD_ROW_HEIGHT_PX * ui_scale()).round().max(48.0)
+}
 
 // ---------------------------------------------------------------------------
 // Các hàm thuần xử lý danh sách hội thoại, người lạ, xem trước (parity 100%)
@@ -817,8 +822,8 @@ impl SidebarView {
             .id("sidebar-search-box")
             .flex_1()
             .min_w_0()
-            .h(px(32.0))
-            .px(px(8.0))
+            .h(spx(32.0))
+            .px(spx(8.0))
             .rounded(px(7.0))
             .bg(pal.surface2)
             .border_1()
@@ -886,13 +891,13 @@ impl SidebarView {
                 div()
                     .id("sidebar-search-close")
                     .px(px(9.0))
-                    .h(px(32.0))
+                    .h(spx(32.0))
                     .rounded(px(8.0))
                     .flex()
                     .items_center()
                     .justify_center()
                     .flex_shrink_0()
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(pal.text2)
                     .cursor_pointer()
@@ -1006,7 +1011,7 @@ impl SidebarView {
                             } else {
                                 gpui::transparent_black()
                             })
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(if active {
                                 FontWeight::SEMIBOLD
                             } else {
@@ -1043,7 +1048,7 @@ impl SidebarView {
             let st_p = self.store.clone();
             let mut tab_prior = div()
                 .id("side-tab-prior")
-                .h(px(28.0))
+                .h(spx(28.0))
                 .flex()
                 .items_center()
                 .gap(px(5.0))
@@ -1060,7 +1065,7 @@ impl SidebarView {
                 } else {
                     gpui::transparent_black()
                 })
-                .text_size(px(12.5))
+                .text_size(fpx(12.5))
                 .font_weight(if prior_active {
                     FontWeight::SEMIBOLD
                 } else {
@@ -1100,7 +1105,7 @@ impl SidebarView {
             let st_o = self.store.clone();
             let mut tab_other_btn = div()
                 .id("side-tab-other")
-                .h(px(28.0))
+                .h(spx(28.0))
                 .flex()
                 .items_center()
                 .gap(px(5.0))
@@ -1117,7 +1122,7 @@ impl SidebarView {
                 } else {
                     gpui::transparent_black()
                 })
-                .text_size(px(12.5))
+                .text_size(fpx(12.5))
                 .font_weight(if other_active {
                     FontWeight::SEMIBOLD
                 } else {
@@ -1158,7 +1163,7 @@ impl SidebarView {
             let st_f = self.store.clone();
             let filter_btn = div()
                 .id("side-filter-toggle")
-                .h(px(28.0))
+                .h(spx(28.0))
                 .flex()
                 .items_center()
                 .gap(px(4.0))
@@ -1179,7 +1184,7 @@ impl SidebarView {
                 } else {
                     gpui::transparent_black()
                 })
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(if filter_lit {
                     FontWeight::SEMIBOLD
                 } else {
@@ -1224,7 +1229,7 @@ impl SidebarView {
                         .bg(hexa(0xf59e0b, 0.16))
                         .border_1()
                         .border_color(hexa(0xf59e0b, 0.36))
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.amber)
                         .cursor_pointer()
@@ -1338,7 +1343,7 @@ impl SidebarView {
                         .bg(pal.surface2)
                         .border_1()
                         .border_color(pal.border)
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(pal.accent_fg)
                         .cursor_pointer()
@@ -1409,7 +1414,7 @@ impl SidebarView {
                         .child(
                             div()
                                 .flex_1()
-                                .text_size(px(13.0))
+                                .text_size(fpx(13.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.text)
                                 .child(format!(
@@ -1603,7 +1608,7 @@ impl SidebarView {
                                 } else {
                                     pal.border
                                 })
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(if mentions_on {
                                     pal.accent_fg
@@ -1641,7 +1646,7 @@ impl SidebarView {
                                 } else {
                                     pal.border
                                 })
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(if reacts_on {
                                     pal.accent_fg
@@ -1783,7 +1788,7 @@ impl SidebarView {
                                 .bg(pal.surface3)
                                 .border_1()
                                 .border_color(pal.bg2)
-                                .text_size(px(9.5))
+                                .text_size(fpx(9.5))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(pal.text2)
                                 .child(mcount.to_string()),
@@ -1818,7 +1823,7 @@ impl SidebarView {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_size(px(13.0))
+                                    .text_size(fpx(13.0))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pal.text)
                                     .truncate()
@@ -1980,7 +1985,7 @@ impl SidebarView {
                                             div()
                                                 .flex_1()
                                                 .min_w_0()
-                                                .text_size(px(13.5))
+                                                .text_size(fpx(13.5))
                                                 .font_weight(FontWeight::SEMIBOLD)
                                                 .text_color(pal.text)
                                                 .truncate()
@@ -1994,7 +1999,7 @@ impl SidebarView {
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(11.5))
+                                        .text_size(fpx(11.5))
                                         .text_color(pal.muted)
                                         .truncate()
                                         .child(t(
@@ -2120,7 +2125,7 @@ impl SidebarView {
                                 .gap(px(2.0))
                                 .child(
                                     div()
-                                        .text_size(px(13.5))
+                                        .text_size(fpx(13.5))
                                         .font_weight(FontWeight::MEDIUM)
                                         .text_color(pal.text)
                                         .truncate()
@@ -2128,7 +2133,7 @@ impl SidebarView {
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(12.0))
+                                        .text_size(fpx(12.0))
                                         .text_color(pal.muted)
                                         .truncate()
                                         .child(sub),
@@ -2291,7 +2296,7 @@ impl SidebarView {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_size(px(13.0))
+                                    .text_size(fpx(13.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(pal.text)
                                     .truncate()
@@ -2300,7 +2305,7 @@ impl SidebarView {
                             .child(
                                 div()
                                     .flex_shrink_0()
-                                    .text_size(px(11.0))
+                                    .text_size(fpx(11.0))
                                     .text_color(pal.faint)
                                     .child(ttime),
                             ),
@@ -2351,7 +2356,7 @@ impl SidebarView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(12.0))
+                    .text_size(fpx(12.0))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(pal.accent_fg)
                     .cursor_pointer()
@@ -2415,14 +2420,14 @@ impl SidebarView {
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_size(px(15.0))
+                                    .text_size(fpx(15.0))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(pal.text)
                                     .child(t(lang, "Danh bạ", "Contacts")),
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .text_color(pal.muted)
                                     .child(format!(
                                         "{friends_count} {} · {groups_count} {}",
@@ -2508,7 +2513,7 @@ impl SidebarView {
                     div()
                         .flex_1()
                         .min_w_0()
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(if active {
                             FontWeight::SEMIBOLD
                         } else {
@@ -2548,7 +2553,7 @@ impl SidebarView {
             .items_center()
             .justify_center()
             .gap(px(6.0))
-            .text_size(px(13.0))
+            .text_size(fpx(13.0))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(pal.accent_ink)
             .cursor_pointer()
@@ -2686,14 +2691,14 @@ impl SidebarView {
                                     .flex_col()
                                     .child(
                                         div()
-                                            .text_size(px(15.0))
+                                            .text_size(fpx(15.0))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(pal.text)
                                             .child(t(lang, "Thông báo", "Notifications")),
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(11.5))
+                                            .text_size(fpx(11.5))
                                             .text_color(if unread_cnt > 0 {
                                                 pal.accent_fg
                                             } else {
@@ -2809,7 +2814,7 @@ impl SidebarView {
                     })
                     .border_1()
                     .border_color(if active { pal.accent } else { pal.border })
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(if active {
                         FontWeight::SEMIBOLD
                     } else {
@@ -2988,7 +2993,7 @@ impl SidebarView {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(pal.muted)
                     .truncate()
@@ -3001,7 +3006,7 @@ impl SidebarView {
             top_row = top_row.child(
                 div()
                     .flex_shrink_0()
-                    .text_size(px(10.5))
+                    .text_size(fpx(10.5))
                     .text_color(if is_fresh { pal.accent_fg } else { pal.faint })
                     .child(when),
             );
@@ -3025,7 +3030,7 @@ impl SidebarView {
             .child(top_row)
             .child(
                 div()
-                    .text_size(px(13.0))
+                    .text_size(fpx(13.0))
                     .font_weight(if is_fresh {
                         FontWeight::BOLD
                     } else {
@@ -3039,7 +3044,7 @@ impl SidebarView {
         if !item.body.trim().is_empty() {
             main_col = main_col.child(
                 div()
-                    .text_size(px(12.0))
+                    .text_size(fpx(12.0))
                     .text_color(if is_fresh { pal.text2 } else { pal.faint })
                     .truncate()
                     .child(item.body.clone()),
@@ -3069,7 +3074,7 @@ impl SidebarView {
                             .py(px(4.0))
                             .rounded(px(7.0))
                             .bg(pal.accent)
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.accent_ink)
                             .cursor_pointer()
@@ -3096,7 +3101,7 @@ impl SidebarView {
                             .py(px(4.0))
                             .rounded(px(7.0))
                             .bg(pal.surface3)
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.text2)
                             .cursor_pointer()
@@ -3388,7 +3393,7 @@ impl SidebarView {
                                     .flex_col()
                                     .child(
                                         div()
-                                            .text_size(px(15.0))
+                                            .text_size(fpx(15.0))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(pal.text)
                                             .child(if cur_sub == 0 {
@@ -3399,7 +3404,7 @@ impl SidebarView {
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(11.5))
+                                            .text_size(fpx(11.5))
                                             .text_color(pal.muted)
                                             .child(count_lbl),
                                     ),
@@ -3452,7 +3457,7 @@ impl SidebarView {
                             .items_center()
                             .justify_center()
                             .gap(px(5.0))
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(if cur_sub == 0 {
                                 FontWeight::SEMIBOLD
                             } else {
@@ -3497,7 +3502,7 @@ impl SidebarView {
                             .items_center()
                             .justify_center()
                             .gap(px(5.0))
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(if cur_sub == 1 {
                                 FontWeight::SEMIBOLD
                             } else {
@@ -3538,7 +3543,7 @@ impl SidebarView {
                         .bg(if active { pal.accent_soft } else { pal.surface2 })
                         .border_1()
                         .border_color(if active { pal.accent } else { pal.border })
-                        .text_size(px(11.0))
+                        .text_size(fpx(11.0))
                         .font_weight(if active {
                             FontWeight::SEMIBOLD
                         } else {
@@ -3657,7 +3662,7 @@ impl SidebarView {
                         .px(px(4.0))
                         .pt(px(2.0))
                         .pb(px(2.0))
-                        .text_size(px(11.0))
+                        .text_size(fpx(11.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.muted)
                         .child(format!(
@@ -3761,7 +3766,7 @@ impl SidebarView {
                                                 div()
                                                     .flex_1()
                                                     .min_w_0()
-                                                    .text_size(px(13.0))
+                                                    .text_size(fpx(13.0))
                                                     .font_weight(FontWeight::SEMIBOLD)
                                                     .text_color(pal.text)
                                                     .truncate()
@@ -3779,7 +3784,7 @@ impl SidebarView {
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(11.5))
+                                            .text_size(fpx(11.5))
                                             .text_color(pal.muted)
                                             .truncate()
                                             .child(sub_line),
@@ -3793,7 +3798,7 @@ impl SidebarView {
                             .px(px(4.0))
                             .pt(px(6.0))
                             .pb(px(2.0))
-                            .text_size(px(11.0))
+                            .text_size(fpx(11.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.muted)
                             .child(format!(
@@ -3967,7 +3972,7 @@ impl SidebarView {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_size(px(13.0))
+                                    .text_size(fpx(13.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(pal.text)
                                     .truncate()
@@ -3995,7 +4000,7 @@ impl SidebarView {
                     )
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .text_color(pal.text2)
                             .truncate()
                             .child(snippet),
@@ -4005,7 +4010,7 @@ impl SidebarView {
                             .flex()
                             .items_center()
                             .gap(px(6.0))
-                            .text_size(px(11.0))
+                            .text_size(fpx(11.0))
                             .text_color(pal.faint)
                             .when(!item.sender.trim().is_empty() && !item.mine, |el| {
                                 el.child(item.sender.clone()).child("·")
@@ -4072,7 +4077,7 @@ impl SidebarView {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .text_color(pal.accent_fg)
                                     .truncate()
                                     .child(if m_vid {
@@ -4132,7 +4137,7 @@ impl SidebarView {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .text_color(pal.accent_fg)
                                     .truncate()
                                     .child(item.file_title.clone()),
@@ -4167,7 +4172,7 @@ impl SidebarView {
                         .items_center()
                         .gap(px(4.0))
                         .flex_shrink_0()
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.accent_fg)
                         .cursor_pointer()
@@ -4225,7 +4230,7 @@ impl SidebarView {
                         .items_center()
                         .justify_center()
                         .gap(px(6.0))
-                        .text_size(px(12.0))
+                        .text_size(fpx(12.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(if recalled_loading { pal.muted } else { pal.accent_fg })
                         .when(!recalled_loading, |el| {
@@ -4299,12 +4304,20 @@ impl Render for SidebarView {
 
         let live_vw = f64::from(window.viewport_size().width);
         let effective_vw = if live_vw > 100.0 { live_vw } else { viewport.0 };
+        let panel_scale = ui_scale().clamp(0.85, 1.75);
         let sidebar_w = if compact_layout {
-            (effective_vw as f32 - 64.0 - 44.0).clamp(SIDEBAR_COMPACT_WIDTH_PX, 324.0)
-        } else if effective_vw < 1060.0 {
-            286.0
+            (effective_vw as f32 - (64.0 * panel_scale).round() - 44.0).clamp(
+                (SIDEBAR_COMPACT_WIDTH_PX * panel_scale.min(1.35)).round(),
+                (340.0 * panel_scale.min(1.5)).round(),
+            )
+        } else if effective_vw < 1060.0 * panel_scale as f64 {
+            (286.0 * panel_scale)
+                .round()
+                .min((effective_vw as f32 * 0.34).max(240.0))
         } else {
-            SIDEBAR_WIDTH_PX
+            (SIDEBAR_WIDTH_PX * panel_scale)
+                .round()
+                .min((effective_vw as f32 * 0.34).max(260.0))
         };
 
         let mut root = div()
@@ -4377,7 +4390,7 @@ impl Render for SidebarView {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pal.text2)
                                     .truncate()
@@ -4528,7 +4541,7 @@ fn render_thread_row(
             div()
                 .flex_1()
                 .min_w_0()
-                .text_size(px(13.5))
+                .text_size(fpx(13.5))
                 .font_weight(if has_unread {
                     FontWeight::BOLD
                 } else {
@@ -4546,7 +4559,7 @@ fn render_thread_row(
                 .py(px(1.0))
                 .rounded(px(4.0))
                 .bg(hexa(0xf59e0b, 0.16))
-                .text_size(px(9.5))
+                .text_size(fpx(9.5))
                 .font_weight(FontWeight::BOLD)
                 .text_color(pal.amber)
                 .flex_shrink_0()
@@ -4560,7 +4573,7 @@ fn render_thread_row(
         name_row = name_row.child(
             div()
                 .flex_shrink_0()
-                .text_size(px(10.5))
+                .text_size(fpx(10.5))
                 .text_color(if has_unread { pal.accent_fg } else { pal.faint })
                 .child(time),
         );
@@ -4640,7 +4653,7 @@ fn render_thread_row(
                     div()
                         .flex_1()
                         .min_w_0()
-                        .text_size(px(11.0))
+                        .text_size(fpx(11.0))
                         .text_color(pal.muted)
                         .truncate()
                         .child(rwho.clone()),
@@ -4677,7 +4690,7 @@ fn render_thread_row(
 
     div()
         .w_full()
-        .h(px(THREAD_ROW_HEIGHT_PX))
+        .h(px(thread_row_height_px()))
         .flex_shrink_0()
         .overflow_hidden()
         .px(px(7.0))
@@ -4862,7 +4875,7 @@ fn render_strangers_group_row(
         div()
             .flex_1()
             .min_w_0()
-            .text_size(px(12.0))
+            .text_size(fpx(12.0))
             .text_color(if unread > 0 { pal.text2 } else { pal.muted })
             .truncate()
             .child(format!(
@@ -4887,7 +4900,7 @@ fn render_strangers_group_row(
 
     div()
         .w_full()
-        .h(px(THREAD_ROW_HEIGHT_PX))
+        .h(px(thread_row_height_px()))
         .px(px(7.0))
         .py(px(1.0))
         .child(
@@ -4944,7 +4957,7 @@ fn render_strangers_group_row(
                                     div()
                                         .flex_1()
                                         .min_w_0()
-                                        .text_size(px(14.0))
+                                        .text_size(fpx(14.0))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(pal.text)
                                         .truncate()
@@ -4953,7 +4966,7 @@ fn render_strangers_group_row(
                                 .children((!time.is_empty()).then(|| {
                                     div()
                                         .flex_shrink_0()
-                                        .text_size(px(11.0))
+                                        .text_size(fpx(11.0))
                                         .text_color(pal.muted)
                                         .child(time)
                                 })),
@@ -4995,7 +5008,7 @@ fn filter_chip_el(
         .flex()
         .items_center()
         .gap(px(5.0))
-        .text_size(px(11.5))
+        .text_size(fpx(11.5))
         .font_weight(if active {
             FontWeight::SEMIBOLD
         } else {
@@ -5017,7 +5030,7 @@ fn filter_chip_el(
 
 fn section_title(label: impl Into<SharedString>, pal: Palette) -> AnyElement {
     div()
-        .text_size(px(11.5))
+        .text_size(fpx(11.5))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(pal.muted)
         .child(label.into())
@@ -5029,7 +5042,7 @@ fn centered_note(label: impl Into<SharedString>, pal: Palette) -> AnyElement {
         .w_full()
         .px(px(16.0))
         .py(px(28.0))
-        .text_size(px(12.5))
+        .text_size(fpx(12.5))
         .text_color(pal.muted)
         .text_center()
         .child(label.into())
@@ -5134,7 +5147,7 @@ fn render_threads_empty_state(
         .child(logo_el)
         .child(
             div()
-                .text_size(px(13.5))
+                .text_size(fpx(13.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pal.text2)
                 .text_center()
@@ -5142,7 +5155,7 @@ fn render_threads_empty_state(
         )
         .child(
             div()
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .text_color(pal.muted)
                 .text_center()
                 .child(sub),
@@ -5177,7 +5190,7 @@ fn render_icon_empty_state(
         )
         .child(
             div()
-                .text_size(px(13.5))
+                .text_size(fpx(13.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pal.text2)
                 .text_center()
@@ -5185,7 +5198,7 @@ fn render_icon_empty_state(
         )
         .child(
             div()
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .text_color(pal.muted)
                 .text_center()
                 .child(sub),

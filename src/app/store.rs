@@ -247,6 +247,7 @@ impl AppStore {
     pub fn new() -> Self {
         let dir = system::window_state::shell_data_dir();
         let settings = system::window_state::load_shell_settings(&dir);
+        crate::ui::theme::set_ui_scale(&settings.font_size);
         let quick_react_code = if !settings.quick_react_default.is_empty() {
             settings.quick_react_default.clone()
         } else {

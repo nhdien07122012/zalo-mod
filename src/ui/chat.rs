@@ -39,7 +39,7 @@ use crate::ui::common::{
 use crate::ui::icons::{IconKind, icon};
 use crate::ui::rich::extract_first_url;
 use crate::ui::rows::{Row, build_rows};
-use crate::ui::theme::{Palette, hex, hexa, palette};
+use crate::ui::theme::{Palette, hex, hexa, palette, fpx};
 
 #[allow(unused_imports)]
 pub use crate::ui::bubbles::recalled_orig_text;
@@ -556,7 +556,7 @@ impl ChatPaneView {
                                 .bg(pal.surface2)
                                 .border_1()
                                 .border_color(pal.border)
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(if load_older_busy {
                                     pal.muted
@@ -587,7 +587,7 @@ impl ChatPaneView {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .text_color(pal.muted)
                         .child(empty_msg)
                         .into_any_element()
@@ -629,7 +629,7 @@ impl ChatPaneView {
                                         .flex()
                                         .items_center()
                                         .justify_between()
-                                        .text_size(px(11.5))
+                                        .text_size(fpx(11.5))
                                         .text_color(pal.text2)
                                         .child(t(lang, "Đang tải tệp lên…", "Uploading file…"))
                                         .child(format!("{pct}%")),
@@ -710,8 +710,8 @@ impl ChatPaneView {
                     .absolute()
                     .right(px(16.0))
                     .bottom(px(14.0))
-                    .h(px(36.0))
-                    .px(px(11.0))
+                    .h(crate::ui::theme::spx(36.0))
+                    .px(crate::ui::theme::spx(11.0))
                     .rounded_full()
                     .bg(pal.surface)
                     .border_1()
@@ -750,7 +750,7 @@ impl ChatPaneView {
                     .when(has_newer && unread_below == 0, |el| {
                         el.child(
                             div()
-                                .text_size(px(11.5))
+                                .text_size(fpx(11.5))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pal.text)
                                 .child(crate::i18n::t(lang, "Mới nhất", "Latest")),
@@ -763,7 +763,7 @@ impl ChatPaneView {
                                 .py(px(1.5))
                                 .rounded_full()
                                 .bg(pal.accent)
-                                .text_size(px(10.5))
+                                .text_size(fpx(10.5))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(pal.accent_ink)
                                 .child(if unread_below > 99 {
@@ -844,7 +844,7 @@ impl ChatPaneView {
                         )
                         .child(
                             div()
-                                .text_size(px(11.5))
+                                .text_size(fpx(11.5))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pal.accent_fg)
                                 .child(typing_text),
@@ -1050,7 +1050,7 @@ impl ChatPaneView {
                     .gap(px(1.0))
                     .child(
                         div()
-                            .text_size(px(14.5))
+                            .text_size(fpx(14.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .truncate()
@@ -1059,7 +1059,7 @@ impl ChatPaneView {
                     .when(!sub.is_empty(), |el| {
                         el.child(
                             div()
-                                .text_size(px(11.5))
+                                .text_size(fpx(11.5))
                                 .text_color(if typing {
                                     pal.accent_fg
                                 } else if is_online {
@@ -1249,10 +1249,10 @@ impl ChatPaneView {
 
         div()
             .id("chat-header")
-            .h(px(58.0))
+            .h(crate::ui::theme::spx(58.0))
             .w_full()
             .flex_shrink_0()
-            .px(px(14.0))
+            .px(crate::ui::theme::spx(14.0))
             .bg(pal.bg2)
             .border_b_1()
             .border_color(pal.line_soft)
@@ -1313,7 +1313,7 @@ impl ChatPaneView {
         if !count_label.is_empty() {
             bar = bar.child(
                 div()
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(if total == 0 { pal.danger } else { pal.muted })
                     .whitespace_nowrap()
@@ -1361,7 +1361,7 @@ impl ChatPaneView {
                     })
                     .border_1()
                     .border_color(if show_list { pal.accent2 } else { pal.border })
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(if show_list { pal.accent_fg } else { pal.text2 })
                     .cursor_pointer()
@@ -1475,21 +1475,21 @@ impl ChatPaneView {
                                 .justify_between()
                                 .child(
                                     div()
-                                        .text_size(px(11.5))
+                                        .text_size(fpx(11.5))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(pal.accent_fg)
                                         .child(who),
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(10.5))
+                                        .text_size(fpx(10.5))
                                         .text_color(pal.faint)
                                         .child(when),
                                 ),
                         )
                         .child(
                             div()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .text_color(pal.text2)
                                 .truncate()
                                 .child(snippet),
@@ -1637,7 +1637,7 @@ impl ChatPaneView {
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .truncate()
-                            .text_size(px(10.5))
+                            .text_size(fpx(10.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.accent_fg)
                             .child(kicker),
@@ -1695,7 +1695,7 @@ impl ChatPaneView {
                         .bg(pill_bg)
                         .border_1()
                         .border_color(pill_border)
-                        .text_size(px(11.0))
+                        .text_size(fpx(11.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.accent_fg)
                         .whitespace_nowrap()
@@ -1900,7 +1900,7 @@ impl ChatPaneView {
                                         .overflow_hidden()
                                         .whitespace_nowrap()
                                         .truncate()
-                                        .text_size(px(11.0))
+                                        .text_size(fpx(11.0))
                                         .text_color(pal.muted)
                                         .child(sub_line),
                                 ),
@@ -1963,7 +1963,7 @@ impl ChatPaneView {
                 .flex()
                 .items_center()
                 .gap(px(5.0))
-                .text_size(px(12.5))
+                .text_size(fpx(12.5))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(fg)
                 .when(!enabled, |el| el.opacity(0.45))
@@ -2008,14 +2008,14 @@ impl ChatPaneView {
                             .py(px(2.5))
                             .rounded_full()
                             .bg(pal.accent)
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(FontWeight::BOLD)
                             .text_color(pal.accent_ink)
                             .child(count.to_string()),
                     )
                     .child(
                         div()
-                            .text_size(px(13.0))
+                            .text_size(fpx(13.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .child(t(lang, "Đã chọn", "Selected")),
@@ -2066,7 +2066,7 @@ impl ChatPaneView {
                             .py(px(6.5))
                             .rounded(px(8.0))
                             .bg(pal.surface3)
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.text2)
                             .cursor_pointer()
@@ -2121,7 +2121,7 @@ impl ChatPaneView {
                 .flex()
                 .items_center()
                 .gap(px(9.0))
-                .text_size(px(13.0))
+                .text_size(fpx(13.0))
                 .text_color(pal.text)
                 .cursor_pointer()
                 .hover(move |s| s.bg(pal.surface3))
@@ -2385,14 +2385,14 @@ fn render_empty_pane(
         .child(logo_el)
         .child(
             div()
-                .text_size(px(18.0))
+                .text_size(fpx(18.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pal.text)
                 .child(t(lang, "Chọn một hội thoại", "Select a conversation")),
         )
         .child(
             div()
-                .text_size(px(13.5))
+                .text_size(fpx(13.5))
                 .text_color(pal.muted)
                 .child(t(lang, "Tin nhắn sẽ hiện ở đây.", "Messages will appear here.")),
         )
@@ -2410,7 +2410,7 @@ fn render_empty_pane(
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(pal.accent_fg)
                     .cursor_pointer()

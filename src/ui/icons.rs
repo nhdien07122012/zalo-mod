@@ -587,7 +587,7 @@ impl AssetSource for ZaluxAssets {
 pub fn icon(kind: IconKind, size_px: f32, color: Hsla) -> AnyElement {
     svg()
         .path(SharedString::new_static(icon_path(kind)))
-        .size(px(size_px))
+        .size(px(crate::ui::theme::scale_f32(size_px)))
         .flex_shrink_0()
         .text_color(color)
         .into_any_element()

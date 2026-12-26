@@ -70,9 +70,9 @@ fn open_main_window(
         WindowBounds::Windowed(bounds)
     };
     let initial_title = if logged_in && !me_name.is_empty() {
-        format!("Zalux - {me_name}")
+        format!("Zalo - {me_name}")
     } else {
-        "Zalux".to_string()
+        "Zalo".to_string()
     };
 
     let opts = WindowOptions {
@@ -270,6 +270,10 @@ fn main() {
     if let Some(watch_secs) = selftest::cli_api_check_mode() {
         let code = selftest::run_headless_api_check(watch_secs);
         std::process::exit(code);
+    }
+
+    if !selftest::is_headless_self_test() && !system::ensure_single_instance() {
+        return;
     }
 
     #[cfg(unix)]
@@ -556,15 +560,21 @@ fn main() {
             .detach();
         }
 
-        open_main_window(
-            store.clone(),
-            &boot_win,
-            app_icon.clone(),
-            main_win.clone(),
-            reopening_main.clone(),
-            cx,
-        );
-        cx.activate(true);
+        let start_min = store.read(cx).shell_settings.start_minimized
+            && boot_win.has_saved_session
+            && !selftest::is_headless_self_test()
+            && cfg!(any(target_os = "windows", target_os = "linux"));
+        if !start_min {
+            open_main_window(
+                store.clone(),
+                &boot_win,
+                app_icon.clone(),
+                main_win.clone(),
+                reopening_main.clone(),
+                cx,
+            );
+            cx.activate(true);
+        }
     });
 
     drop(_tokio_guard);

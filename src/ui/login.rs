@@ -21,7 +21,7 @@ use crate::i18n::{Lang, t};
 use crate::system::SystemManager;
 use crate::ui::common::{action_btn, render_avatar};
 use crate::ui::icons::{IconKind, icon};
-use crate::ui::theme::{hex, hexa, palette, sync_gpui_component_theme};
+use crate::ui::theme::{hex, hexa, palette, set_ui_scale, sync_gpui_component_theme, fpx};
 
 fn decode_qr_image(
     store: &Entity<AppStore>,
@@ -59,11 +59,12 @@ fn decode_qr_image(
 
 /// Dựng toàn bộ màn hình đăng nhập QR (400×640, tự căn giữa khi cửa sổ lớn hơn).
 pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App) -> AnyElement {
-    let (lang, theme_name, qr_raw, qr_busy, qr_name, qr_avatar, qr_msg, qr_err) = {
+    let (lang, theme_name, font_size, qr_raw, qr_busy, qr_name, qr_avatar, qr_msg, qr_err) = {
         let s = store.read(cx);
         (
             s.lang(),
             s.shell_settings.theme.clone(),
+            s.shell_settings.font_size.clone(),
             s.qr_image.clone(),
             s.qr_busy,
             s.qr_name.clone(),
@@ -72,6 +73,7 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
             s.qr_err,
         )
     };
+    set_ui_scale(&font_size);
     sync_gpui_component_theme(&theme_name, Some(window), cx);
     let pal = palette(&theme_name);
     let has_qr = qr_raw.is_some();
@@ -119,7 +121,7 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
         .bg(pal.surface2)
         .border_1()
         .border_color(pal.border)
-        .text_size(px(11.5))
+        .text_size(fpx(11.5))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(pal.text2)
         .cursor_pointer()
@@ -152,20 +154,34 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
                         .gap(px(1.0))
                         .child(
                             div()
-                                .text_size(px(19.0))
+                                .text_size(fpx(19.0))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(pal.text)
-                                .child("Zalux"),
+                                .child("Zalo"),
                         )
                         .child(
                             div()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .text_color(pal.muted)
-                                .child(t(
-                                    lang,
-                                    "Zalo trên Linux · bản gọn nhẹ",
-                                    "Zalo for Linux · lightweight client",
-                                )),
+                                .child(if cfg!(target_os = "windows") {
+                                    t(
+                                        lang,
+                                        "Zalo trên Windows · bản gọn nhẹ",
+                                        "Zalo for Windows · lightweight client",
+                                    )
+                                } else if cfg!(target_os = "macos") {
+                                    t(
+                                        lang,
+                                        "Zalo trên macOS · bản gọn nhẹ",
+                                        "Zalo for macOS · lightweight client",
+                                    )
+                                } else {
+                                    t(
+                                        lang,
+                                        "Zalo trên Linux · bản gọn nhẹ",
+                                        "Zalo for Linux · lightweight client",
+                                    )
+                                }),
                         ),
                 ),
         )
@@ -230,7 +246,7 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
                             .flex_col()
                             .child(
                                 div()
-                                    .text_size(px(12.5))
+                                    .text_size(fpx(12.5))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(pal.text)
                                     .truncate()
@@ -238,7 +254,7 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.0))
+                                    .text_size(fpx(11.0))
                                     .text_color(pal.green)
                                     .child(t(
                                         lang,
@@ -290,7 +306,7 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
             )
             .child(
                 div()
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .text_color(pal.muted)
                     .text_center()
                     .child(placeholder_text),
@@ -335,7 +351,7 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
         } else {
             pal.border
         })
-        .text_size(px(12.5))
+        .text_size(fpx(12.5))
         .text_color(if qr_err { pal.danger } else { pal.text2 })
         .text_center()
         .child(status_text);
@@ -358,7 +374,7 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
                 .bg(pal.surface2)
                 .border_1()
                 .border_color(pal.border)
-                .text_size(px(13.0))
+                .text_size(fpx(13.0))
                 .text_color(pal.faint)
                 .opacity(0.6)
                 .child(t(lang, "Huỷ", "Cancel"))
@@ -396,7 +412,7 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
             .py(px(8.0))
             .rounded(px(9.0))
             .bg(pal.accent)
-            .text_size(px(13.0))
+            .text_size(fpx(13.0))
             .font_weight(FontWeight::MEDIUM)
             .text_color(pal.accent_ink)
             .opacity(0.7)
@@ -422,8 +438,8 @@ pub fn render_login(store: &Entity<AppStore>, window: &mut Window, cx: &mut App)
         .pt(px(8.0))
         .border_t_1()
         .border_color(pal.border)
-        .text_size(px(11.5))
-        .line_height(px(17.0))
+        .text_size(fpx(11.5))
+        .line_height(fpx(17.0))
         .text_color(pal.muted)
         .text_center()
         .child(t(

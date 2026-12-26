@@ -78,6 +78,7 @@ pub struct RootShell {
     local_sidebar_anim_gen: u64,
     local_info_anim_gen: u64,
     last_theme: String,
+    last_font_size: String,
     _subs: Vec<Subscription>,
 }
 
@@ -201,7 +202,14 @@ impl RootShell {
             }
         }));
 
-        let initial_theme = store.read(cx).shell_settings.theme.clone();
+        let (initial_theme, initial_font_size) = {
+            let s = store.read(cx);
+            (
+                s.shell_settings.theme.clone(),
+                s.shell_settings.font_size.clone(),
+            )
+        };
+        theme::set_ui_scale(&initial_font_size);
         theme::sync_gpui_component_theme(&initial_theme, Some(window), cx);
 
         Self {
@@ -235,6 +243,7 @@ impl RootShell {
             local_sidebar_anim_gen: 0,
             local_info_anim_gen: 0,
             last_theme: initial_theme,
+            last_font_size: initial_font_size,
             _subs: subs,
         }
     }
@@ -395,7 +404,33 @@ impl RootShell {
                 });
                 cx.stop_propagation();
             }
-            let _ = window;
+            return;
+        }
+
+        if ctrl_or_cmd && (key == "=" || key == "+" || key == "-" || key == "_" || key == "0") {
+            let cur_pct = self.store.read(cx).shell_settings.font_scale_pct();
+            let target_pct = match key {
+                "=" | "+" => crate::system::window_state::step_font_scale_pct(cur_pct, true),
+                "-" | "_" => crate::system::window_state::step_font_scale_pct(cur_pct, false),
+                _ => crate::system::window_state::FONT_SCALE_DEFAULT_PCT,
+            };
+            if target_pct != cur_pct || key == "0" {
+                let formatted = crate::system::window_state::format_font_scale_pct(target_pct);
+                let next = crate::system::SystemManager::update_shell_settings(
+                    serde_json::json!({ "font_size": formatted }),
+                );
+                let theme_now = next.theme.clone();
+                let font_now = next.font_size.clone();
+                theme::set_ui_scale(&font_now);
+                theme::sync_gpui_component_theme(&theme_now, Some(window), cx);
+                self.last_theme = theme_now;
+                self.last_font_size = font_now;
+                self.store.update(cx, |s, cx| {
+                    s.shell_settings = next;
+                    s.show_toast(format!("{target_pct}%"), false, cx);
+                });
+            }
+            cx.stop_propagation();
         }
     }
 }
@@ -422,8 +457,9 @@ impl Render for RootShell {
             });
         }
 
-        let is_compact = vw > 100.0 && vw < COMPACT_SIDEBAR_BP;
-        let info_overlay = vw > 100.0 && vw < OVERLAY_INFO_BP;
+        let bp_mul = theme::ui_scale().clamp(1.0, 1.35) as f64;
+        let is_compact = vw > 100.0 && vw < COMPACT_SIDEBAR_BP * bp_mul;
+        let info_overlay = vw > 100.0 && vw < OVERLAY_INFO_BP * bp_mul;
         if is_compact != self.last_compact_layout {
             self.last_compact_layout = is_compact;
             self.store.update(cx, |s, _| {
@@ -434,7 +470,7 @@ impl Render for RootShell {
             });
         }
 
-        let (logged_in, me_name, theme_name, rail_tab, has_active, show_info, compact_sidebar_open,
+        let (logged_in, me_name, theme_name, font_size, rail_tab, has_active, show_info, compact_sidebar_open,
             sidebar_drawer_gen, info_drawer_gen, sticker_open, toast, toast_error,
             person_card, group_popup_open, create_group_open, invite_group_open,
             group_call_pick_open, group_call_invite_open, profile_modal_open,
@@ -444,6 +480,7 @@ impl Render for RootShell {
                 s.logged_in,
                 s.me.name.trim().to_string(),
                 s.shell_settings.theme.clone(),
+                s.shell_settings.font_size.clone(),
                 s.rail_tab,
                 s.active.is_some(),
                 s.show_info,
@@ -468,15 +505,17 @@ impl Render for RootShell {
             )
         };
 
-        if theme_name != self.last_theme {
+        if theme_name != self.last_theme || font_size != self.last_font_size {
             self.last_theme = theme_name.clone();
+            self.last_font_size = font_size.clone();
+            theme::set_ui_scale(&font_size);
             theme::sync_gpui_component_theme(&theme_name, Some(window), cx);
         }
 
         let title = if logged_in && !me_name.is_empty() {
-            format!("Zalux - {me_name}")
+            format!("Zalo - {me_name}")
         } else {
-            "Zalux".to_string()
+            "Zalo".to_string()
         };
         if title != self.last_window_title {
             self.last_window_title = title.clone();

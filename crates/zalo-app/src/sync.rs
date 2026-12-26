@@ -604,12 +604,7 @@ fn new_keypair() -> Result<Keypair, String> {
 }
 
 fn device_name() -> String {
-    std::fs::read_to_string("/etc/hostname")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .or_else(|| std::env::var("USER").ok())
-        .unwrap_or_else(|| "Zalux".into())
+    zalo_core::context::device_name()
 }
 
 async fn friend_info_map(core: &AppCore) -> HashMap<String, Friend> {
@@ -694,6 +689,46 @@ pub fn reset_state(core: &AppCore) {
     }
 }
 
+async fn run_auto_sync_when_ready(
+    core: &Arc<AppCore>,
+    expected_uid: &str,
+    sync_type: i32,
+    temp_key: Option<String>,
+    wait_ws_secs: u64,
+    settle_ms: u64,
+    log_tag: &str,
+) -> Result<bool, String> {
+    let deadline = Instant::now() + Duration::from_secs(wait_ws_secs);
+    while Instant::now() < deadline {
+        if core.current_uid().as_deref() != Some(expected_uid) {
+            return Ok(false);
+        }
+        if core.ws_ready() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    if core.current_uid().as_deref() != Some(expected_uid) {
+        return Ok(false);
+    }
+    if !core.ws_ready() {
+        slog(core, format!("{log_tag} aborted: WS not ready after {wait_ws_secs}s"));
+        return Ok(false);
+    }
+    if settle_ms > 0 {
+        tokio::time::sleep(Duration::from_millis(settle_ms)).await;
+    }
+    if core.current_uid().as_deref() != Some(expected_uid) {
+        return Ok(false);
+    }
+    let already_running = core.sync.lock().map(|s| s.running).unwrap_or(false);
+    if already_running {
+        return Ok(false);
+    }
+    slog(core, format!("{log_tag} (sync_type={sync_type})"));
+    start_with_options(core, sync_type, temp_key).await.map(|_| true)
+}
+
 /// Tự động chờ WS realtime sẵn sàng (tối đa 15s) rồi kích hoạt đồng bộ ban đầu
 /// ngay sau khi đăng nhập QR (khi điện thoại tick đồng bộ hoặc tài khoản mới).
 pub fn spawn_initial_sync(
@@ -703,40 +738,35 @@ pub fn spawn_initial_sync(
     temp_key: Option<String>,
 ) {
     tokio::spawn(async move {
-        let deadline = Instant::now() + Duration::from_secs(15);
-        while Instant::now() < deadline {
-            if core.current_uid().as_deref() != Some(expected_uid.as_str()) {
-                return;
-            }
-            if core.ws_ready() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(250)).await;
-        }
-        if core.current_uid().as_deref() != Some(expected_uid.as_str()) {
-            return;
-        }
-        if !core.ws_ready() {
-            slog(&core, "AUTO-START aborted: WS not ready after 15s");
-            return;
-        }
-        // Chờ ngắn để `open_queues` gửi xong các lệnh mở queue ban đầu trên WS.
-        tokio::time::sleep(Duration::from_millis(800)).await;
-        if core.current_uid().as_deref() != Some(expected_uid.as_str()) {
-            return;
-        }
-        let already_running = core.sync.lock().map(|s| s.running).unwrap_or(false);
-        if already_running {
-            return;
-        }
-        slog(
+        if let Err(e) = run_auto_sync_when_ready(
             &core,
-            format!("AUTO-START initial sync after QR login (sync_type={sync_type})"),
-        );
-        if let Err(e) = start_with_options(&core, sync_type, temp_key).await {
+            &expected_uid,
+            sync_type,
+            temp_key,
+            15,
+            800,
+            "AUTO-START initial sync after QR login",
+        )
+        .await
+        {
             slog(&core, format!("AUTO-START err: {e}"));
         }
     });
+}
+
+/// Chờ WebSocket sẵn sàng (tối đa 20s) rồi tự động chạy đồng bộ tăng dần (watermark diff)
+/// từ điện thoại khi người dùng bật tuỳ chọn đồng bộ lúc mở ứng dụng.
+pub async fn run_startup_sync(core: &Arc<AppCore>, expected_uid: &str) -> Result<bool, String> {
+    run_auto_sync_when_ready(
+        core,
+        expected_uid,
+        0,
+        None,
+        20,
+        1200,
+        "AUTO-START startup sync from phone",
+    )
+    .await
 }
 
 pub async fn start(core: &Arc<AppCore>) -> Result<Value, String> {
@@ -4264,5 +4294,13 @@ mod tests {
         assert_eq!(qs.len(), 2);
         assert_eq!(qs[0].partition, "oa/OA_GID_1", "không được ghép kép thành oneone/oa/...");
         assert_eq!(qs[1].partition, "page/PAGE_GID_2", "không được ghép kép thành oneone/page/...");
+    }
+
+    #[tokio::test]
+    async fn run_startup_sync_skips_immediately_on_uid_mismatch() {
+        let (core, _dir) = sync_core("startup_uid_mismatch");
+        let core = Arc::new(core);
+        let ran = run_startup_sync(&core, "other_uid").await.unwrap();
+        assert!(!ran);
     }
 }

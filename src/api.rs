@@ -4386,6 +4386,10 @@ pub async fn sync_start_full() -> Result<Value, String> {
     zalo_app::sync::start_full(&shared().core).await
 }
 
+pub async fn run_startup_sync(expected_uid: String) -> Result<bool, String> {
+    zalo_app::sync::run_startup_sync(&shared().core, &expected_uid).await
+}
+
 pub async fn sync_cancel() -> Result<Value, String> {
     zalo_app::sync::cancel(shared().core.as_ref())
         .await

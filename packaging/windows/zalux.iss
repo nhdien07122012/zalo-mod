@@ -1,22 +1,22 @@
-; Inno Setup 6 installer script for Zalux (Windows x64 user-level install — zero UAC required)
-; Installed into %LOCALAPPDATA%\Programs\Zalux so the built-in Rust auto-updater can swap binaries
+; Inno Setup 6 installer script for Zalo (Windows x64 user-level install — zero UAC required)
+; Installed into %LOCALAPPDATA%\Programs\Zalo so the built-in Rust auto-updater can swap binaries
 ; seamlessly without Administrator elevation prompts.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.0.1"
 #endif
 
 [Setup]
 AppId={{8E94C33A-6D82-4B79-9F45-3B19D4E8A710}
-AppName=Zalux
+AppName=Zalo
 AppVersion={#MyAppVersion}
-AppVerName=Zalux {#MyAppVersion}
-AppPublisher=Zalux Contributors
-AppPublisherURL=https://github.com/todo-laterx/zalux-r
-AppSupportURL=https://github.com/todo-laterx/zalux-r/issues
-AppUpdatesURL=https://github.com/todo-laterx/zalux-r/releases
-DefaultDirName={autopf}\Zalux
-DefaultGroupName=Zalux
+AppVerName=Zalo {#MyAppVersion}
+AppPublisher=nhdien07122012/zalo-mod (GPL-3.0)
+AppPublisherURL=https://github.com/nhdien07122012/zalo-mod
+AppSupportURL=https://github.com/nhdien07122012/zalo-mod/issues
+AppUpdatesURL=https://github.com/nhdien07122012/zalo-mod/releases
+DefaultDirName={autopf}\Zalo
+DefaultGroupName=Zalo
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
@@ -26,7 +26,7 @@ OutputDir=..\..\dist
 OutputBaseFilename=Zalux-Setup-x64
 SetupIconFile=..\..\assets\zalux.ico
 UninstallDisplayIcon={app}\zalux-r.exe
-UninstallDisplayName=Zalux
+UninstallDisplayName=Zalo
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -44,8 +44,8 @@ Source: "..\..\assets\zalux.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\assets\zalux.png"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Zalux"; Filename: "{app}\zalux-r.exe"; IconFilename: "{app}\zalux.ico"
-Name: "{autodesktop}\Zalux"; Filename: "{app}\zalux-r.exe"; IconFilename: "{app}\zalux.ico"; Tasks: desktopicon
+Name: "{autoprograms}\Zalo"; Filename: "{app}\zalux-r.exe"; IconFilename: "{app}\zalux.ico"
+Name: "{autodesktop}\Zalo"; Filename: "{app}\zalux-r.exe"; IconFilename: "{app}\zalux.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\zalux-r.exe"; Description: "{cm:LaunchProgram,Zalux}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\zalux-r.exe"; Description: "{cm:LaunchProgram,Zalo}"; Flags: nowait postinstall skipifsilent

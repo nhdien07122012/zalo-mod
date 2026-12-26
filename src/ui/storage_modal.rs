@@ -23,7 +23,7 @@ use crate::i18n::{Lang, t};
 use crate::system::window_state;
 use crate::ui::common::{fmt_size, modal_backdrop, render_avatar};
 use crate::ui::icons::{IconKind, icon};
-use crate::ui::theme::{Palette, hex, hexa};
+use crate::ui::theme::{Palette, hex, hexa, fpx};
 
 pub struct StorageModalView {
     store: Entity<AppStore>,
@@ -390,7 +390,7 @@ fn legend_dot(color: gpui::Hsla, label: String, pal: Palette) -> AnyElement {
         .child(div().size(px(8.0)).rounded_full().bg(color).flex_shrink_0())
         .child(
             div()
-                .text_size(px(11.0))
+                .text_size(fpx(11.0))
                 .text_color(pal.text2)
                 .child(label),
         )
@@ -445,8 +445,12 @@ impl Render for StorageModalView {
         }
 
         let vp = window.viewport_size();
-        let max_w = (f32::from(vp.width) - 28.0).clamp(360.0, 580.0);
-        let max_h = (f32::from(vp.height) - 48.0).clamp(440.0, 700.0);
+        let max_w = (f32::from(vp.width) - 28.0)
+            .clamp(360.0, crate::ui::theme::scale_f32(580.0).max(360.0))
+            .min((f32::from(vp.width) - 20.0).max(320.0));
+        let max_h = (f32::from(vp.height) - 48.0)
+            .clamp(440.0, crate::ui::theme::scale_f32(700.0).max(440.0))
+            .min((f32::from(vp.height) - 20.0).max(320.0));
 
         let effective_dl = window_state::effective_download_dir();
         let effective_dl_str = effective_dl.to_string_lossy().to_string();
@@ -519,7 +523,7 @@ impl Render for StorageModalView {
                     )
                     .child(
                         div()
-                            .text_size(px(15.0))
+                            .text_size(fpx(15.0))
                             .font_weight(FontWeight::BOLD)
                             .text_color(pal.text)
                             .child(t(
@@ -573,7 +577,7 @@ impl Render for StorageModalView {
                             .gap(px(2.0))
                             .child(
                                 div()
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .text_color(pal.muted)
                                     .child(if me_name.trim().is_empty() {
                                         t(lang, "Tài khoản đang sử dụng", "Account storage usage")
@@ -586,7 +590,7 @@ impl Render for StorageModalView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(21.0))
+                                    .text_size(fpx(21.0))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(pal.text)
                                     .child(if self.loading && self.summary.is_none() {
@@ -609,13 +613,13 @@ impl Render for StorageModalView {
                                     .gap(px(2.0))
                                     .child(
                                         div()
-                                            .text_size(px(11.5))
+                                            .text_size(fpx(11.5))
                                             .text_color(pal.muted)
                                             .child(t(lang, "Trống trên ổ đĩa", "Disk free")),
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(13.5))
+                                            .text_size(fpx(13.5))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(pal.green)
                                             .child(if sum.disk_total_bytes > 0 {
@@ -758,7 +762,7 @@ impl Render for StorageModalView {
                                 .flex()
                                 .items_center()
                                 .justify_between()
-                                .text_size(px(10.5))
+                                .text_size(fpx(10.5))
                                 .text_color(pal.faint)
                                 .child(t(lang, "Tình trạng ổ đĩa hệ thống", "System drive usage"))
                                 .child(format!("{:.0}%", disk_used_pct)),
@@ -828,7 +832,7 @@ impl Render for StorageModalView {
                             .gap(px(6.0))
                             .child(
                                 div()
-                                    .text_size(px(12.0))
+                                    .text_size(fpx(12.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(pal.text)
                                     .child(t(
@@ -843,7 +847,7 @@ impl Render for StorageModalView {
                                     .py(px(1.0))
                                     .rounded_full()
                                     .bg(pal.accent_soft)
-                                    .text_size(px(9.5))
+                                    .text_size(fpx(9.5))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pal.accent_fg)
                                     .child(if is_custom_dl {
@@ -855,7 +859,7 @@ impl Render for StorageModalView {
                     )
                     .child(
                         div()
-                            .text_size(px(11.0))
+                            .text_size(fpx(11.0))
                             .text_color(pal.muted)
                             .truncate()
                             .child(effective_dl_str),
@@ -879,7 +883,7 @@ impl Render for StorageModalView {
                             .flex()
                             .items_center()
                             .gap(px(5.0))
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.accent_fg)
                             .cursor_pointer()
@@ -905,7 +909,7 @@ impl Render for StorageModalView {
                             .flex()
                             .items_center()
                             .gap(px(5.0))
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.text2)
                             .cursor_pointer()
@@ -931,7 +935,7 @@ impl Render for StorageModalView {
                                 .flex()
                                 .items_center()
                                 .gap(px(4.0))
-                                .text_size(px(11.0))
+                                .text_size(fpx(11.0))
                                 .text_color(pal.muted)
                                 .cursor_pointer()
                                 .hover(move |s| s.bg(pal.surface3))
@@ -992,7 +996,7 @@ impl Render for StorageModalView {
                     .flex()
                     .items_center()
                     .gap(px(5.0))
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(if active {
                         FontWeight::SEMIBOLD
                     } else {
@@ -1070,7 +1074,7 @@ impl Render for StorageModalView {
                     .child(checkbox_box(all_checked, pal))
                     .child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(if all_checked { pal.accent_fg } else { pal.text })
                             .child(if selected_cnt > 0 {
@@ -1144,7 +1148,7 @@ impl Render for StorageModalView {
                                     .gap(px(6.0))
                                     .child(
                                         div()
-                                            .text_size(px(12.5))
+                                            .text_size(fpx(12.5))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(pal.text)
                                             .child(t(
@@ -1159,7 +1163,7 @@ impl Render for StorageModalView {
                                             .py(px(1.0))
                                             .rounded_full()
                                             .bg(hexa(0x22c55e, 0.14))
-                                            .text_size(px(9.5))
+                                            .text_size(fpx(9.5))
                                             .font_weight(FontWeight::MEDIUM)
                                             .text_color(pal.green)
                                             .child(t(lang, "An toàn xoá", "Safe to clear")),
@@ -1167,7 +1171,7 @@ impl Render for StorageModalView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.0))
+                                    .text_size(fpx(11.0))
                                     .text_color(pal.muted)
                                     .truncate()
                                     .child(if lang.is_en() {
@@ -1185,7 +1189,7 @@ impl Render for StorageModalView {
                     )
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .flex_shrink_0()
@@ -1240,7 +1244,7 @@ impl Render for StorageModalView {
                     .child(
                         div()
                             .px(px(2.0))
-                            .text_size(px(11.0))
+                            .text_size(fpx(11.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.muted)
                             .child(if has_q {
@@ -1271,9 +1275,9 @@ impl Render for StorageModalView {
                     )
                     .child(
                         div()
-                            .w(px(220.0))
-                            .h(px(28.0))
-                            .px(px(8.0))
+                            .w(crate::ui::theme::spx(220.0))
+                            .h(crate::ui::theme::spx(28.0))
+                            .px(crate::ui::theme::spx(8.0))
                             .rounded(px(8.0))
                             .bg(pal.surface2)
                             .border_1()
@@ -1322,7 +1326,7 @@ impl Render for StorageModalView {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .text_size(px(12.0))
+                        .text_size(fpx(12.0))
                         .text_color(pal.muted)
                         .child(t(
                             lang,
@@ -1395,7 +1399,7 @@ impl Render for StorageModalView {
                             .gap(px(1.5))
                             .child(
                                 div()
-                                    .text_size(px(12.5))
+                                    .text_size(fpx(12.5))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(pal.text)
                                     .truncate()
@@ -1403,7 +1407,7 @@ impl Render for StorageModalView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.0))
+                                    .text_size(fpx(11.0))
                                     .text_color(pal.text2)
                                     .truncate()
                                     .child(breakdown),
@@ -1411,7 +1415,7 @@ impl Render for StorageModalView {
                             .when(!sample_line.is_empty(), |el| {
                                 el.child(
                                     div()
-                                        .text_size(px(10.5))
+                                        .text_size(fpx(10.5))
                                         .text_color(pal.faint)
                                         .truncate()
                                         .child(sample_line),
@@ -1428,7 +1432,7 @@ impl Render for StorageModalView {
                     })
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .flex_shrink_0()
@@ -1490,7 +1494,7 @@ impl Render for StorageModalView {
                             .gap(px(1.5))
                             .child(
                                 div()
-                                    .text_size(px(12.5))
+                                    .text_size(fpx(12.5))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(pal.text)
                                     .child(t(
@@ -1501,7 +1505,7 @@ impl Render for StorageModalView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.0))
+                                    .text_size(fpx(11.0))
                                     .text_color(pal.text2)
                                     .child(if lang.is_en() {
                                         format!(
@@ -1518,7 +1522,7 @@ impl Render for StorageModalView {
                             .when(!leg_samples.is_empty(), |el| {
                                 el.child(
                                     div()
-                                        .text_size(px(10.5))
+                                        .text_size(fpx(10.5))
                                         .text_color(pal.faint)
                                         .truncate()
                                         .child(leg_samples),
@@ -1535,7 +1539,7 @@ impl Render for StorageModalView {
                     })
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .flex_shrink_0()
@@ -1557,7 +1561,7 @@ impl Render for StorageModalView {
                     .child(icon(IconKind::PieChart, 24.0, pal.faint))
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .text_color(pal.muted)
                             .child(if self.loading {
                                 t(
@@ -1612,7 +1616,7 @@ impl Render for StorageModalView {
                     .child(
                         div()
                             .flex_1()
-                            .text_size(px(11.0))
+                            .text_size(fpx(11.0))
                             .text_color(pal.muted)
                             .child(t(
                                 lang,
@@ -1634,7 +1638,7 @@ impl Render for StorageModalView {
                     .items_center()
                     .gap(px(6.0))
                     .flex_shrink_0()
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(if can_clear { hex(0xffffff) } else { pal.faint })
                     .when(can_clear, |el| {

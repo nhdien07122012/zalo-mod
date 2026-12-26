@@ -3,8 +3,65 @@
 //! Hỗ trợ đầy đủ 2 bảng màu **Obsidian Dark** và **Light**, chuyển đổi tức thì
 //! cùng với đồng bộ `gpui_component::ThemeMode`.
 
-use gpui::{App, Hsla, Window};
+use std::sync::atomic::{AtomicU16, Ordering};
+
+use gpui::{App, Hsla, Pixels, Window, px};
 use gpui_component::{Theme, ThemeMode};
+
+use crate::system::window_state::{
+    FONT_SCALE_DEFAULT_PCT, FONT_SCALE_MAX_PCT, FONT_SCALE_MIN_PCT, parse_font_scale_pct,
+};
+
+static ACTIVE_FONT_SCALE_PCT: AtomicU16 = AtomicU16::new(FONT_SCALE_DEFAULT_PCT);
+
+/// Cỡ chữ tin nhắn chuẩn (px) ở mức scale 100%.
+pub const BASE_MSG_FONT_PX: f32 = 14.0;
+
+/// Cập nhật hệ số thu phóng toàn ứng dụng từ `shell_settings.font_size`.
+#[inline]
+pub fn set_ui_scale(font_size: &str) {
+    let pct = parse_font_scale_pct(font_size).unwrap_or(FONT_SCALE_DEFAULT_PCT);
+    ACTIVE_FONT_SCALE_PCT.store(pct, Ordering::Relaxed);
+}
+
+/// Cập nhật trực tiếp giá trị % scale toàn ứng dụng (`75..=250`).
+#[inline]
+pub fn set_ui_scale_pct(pct: u16) {
+    ACTIVE_FONT_SCALE_PCT.store(
+        pct.clamp(FONT_SCALE_MIN_PCT, FONT_SCALE_MAX_PCT),
+        Ordering::Relaxed,
+    );
+}
+
+/// Phần trăm thu phóng hiện tại của UI (`75..=250`, mặc định `100`).
+#[inline]
+pub fn ui_scale_pct() -> u16 {
+    ACTIVE_FONT_SCALE_PCT.load(Ordering::Relaxed)
+}
+
+/// Hệ số thu phóng hiện tại (`1.0` ở `100%`).
+#[inline]
+pub fn ui_scale() -> f32 {
+    ui_scale_pct() as f32 / 100.0
+}
+
+/// Nhân kích thước `f32` theo % scale hiện tại (làm tròn 0.1px).
+#[inline]
+pub fn scale_f32(base: f32) -> f32 {
+    ((base * ui_scale()) * 10.0).round() / 10.0
+}
+
+/// Tạo `Pixels` đã nhân theo % scale cho cỡ chữ & chiều cao dòng.
+#[inline]
+pub fn fpx(base: f32) -> Pixels {
+    px(scale_f32(base))
+}
+
+/// Tạo `Pixels` đã nhân theo % scale cho kích thước widget, nút, ô nhập liệu và chiều cao hàng.
+#[inline]
+pub fn spx(base: f32) -> Pixels {
+    px((base * ui_scale()).round())
+}
 
 /// Chuyển mã màu RGB 24-bit (vd `0x070a10`) thành `gpui::Hsla` (alpha = 1.0).
 #[inline]
@@ -164,14 +221,18 @@ pub fn palette(theme: &str) -> Palette {
     }
 }
 
-/// Cỡ chữ tin nhắn (px) theo `shell_settings.font_size` (`"small"` | `"medium"` | `"large"`).
+/// Tính cỡ chữ tin nhắn (px) theo phần trăm scale (`75..=250`).
+#[inline]
+pub fn msg_font_px_for_pct(pct: u16) -> f32 {
+    let clamped = pct.clamp(FONT_SCALE_MIN_PCT, FONT_SCALE_MAX_PCT);
+    ((BASE_MSG_FONT_PX * (clamped as f32 / 100.0)) * 10.0).round() / 10.0
+}
+
+/// Cỡ chữ tin nhắn (px) theo `shell_settings.font_size` (`"75%"`..`"250%"` hoặc giá trị cũ `"sm"` | `"md"` | `"lg"`).
 #[inline]
 pub fn msg_font_px(size: &str) -> f32 {
-    match size.trim().to_ascii_lowercase().as_str() {
-        "sm" | "small" => 13.0,
-        "lg" | "large" => 16.0,
-        _ => 14.0,
-    }
+    let pct = parse_font_scale_pct(size).unwrap_or(FONT_SCALE_DEFAULT_PCT);
+    msg_font_px_for_pct(pct)
 }
 
 /// Đồng bộ chế độ sáng/tối của `gpui_component::Theme` khớp với `shell_settings.theme`.
@@ -188,14 +249,41 @@ pub fn sync_gpui_component_theme(theme: &str, window: Option<&mut Window>, cx: &
         .try_global::<Theme>()
         .map(|t| t.mode != target)
         .unwrap_or(true);
-    if needs_change {
-        Theme::change(target, window, cx);
-    }
-    #[cfg(target_os = "linux")]
-    if cx.has_global::<Theme>() {
-        let th = gpui_component::Theme::global_mut(cx);
-        if th.font_family.as_ref() != "Inter" {
-            th.font_family = "Inter".into();
+    if let Some(window) = window {
+        let mut w_opt = Some(window);
+        if needs_change {
+            Theme::change(target, w_opt.as_deref_mut(), cx);
+        }
+        let scale = ui_scale();
+        let rem_px = ((16.0 * scale) * 10.0).round() / 10.0;
+        let mono_px = ((13.0 * scale) * 10.0).round() / 10.0;
+        if cx.has_global::<Theme>() {
+            let th = gpui_component::Theme::global_mut(cx);
+            th.font_size = px(rem_px);
+            th.mono_font_size = px(mono_px);
+            #[cfg(target_os = "linux")]
+            if th.font_family.as_ref() != "Inter" {
+                th.font_family = "Inter".into();
+            }
+        }
+        if let Some(w) = w_opt {
+            w.set_rem_size(px(rem_px));
+        }
+    } else {
+        if needs_change {
+            Theme::change(target, None, cx);
+        }
+        let scale = ui_scale();
+        let rem_px = ((16.0 * scale) * 10.0).round() / 10.0;
+        let mono_px = ((13.0 * scale) * 10.0).round() / 10.0;
+        if cx.has_global::<Theme>() {
+            let th = gpui_component::Theme::global_mut(cx);
+            th.font_size = px(rem_px);
+            th.mono_font_size = px(mono_px);
+            #[cfg(target_os = "linux")]
+            if th.font_family.as_ref() != "Inter" {
+                th.font_family = "Inter".into();
+            }
         }
     }
 }
@@ -220,6 +308,11 @@ mod tests {
         assert_eq!(msg_font_px("small"), 13.0);
         assert_eq!(msg_font_px("medium"), 14.0);
         assert_eq!(msg_font_px("large"), 16.0);
+        assert_eq!(msg_font_px("100%"), 14.0);
+        assert_eq!(msg_font_px("150%"), 21.0);
+        assert_eq!(msg_font_px("200%"), 28.0);
+        assert_eq!(msg_font_px("250%"), 35.0);
+        assert_eq!(msg_font_px("75%"), 10.5);
         assert_eq!(msg_font_px(""), 14.0);
     }
 

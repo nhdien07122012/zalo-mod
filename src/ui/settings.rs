@@ -11,6 +11,7 @@ use gpui::{
 };
 use gpui_component::Sizable as _;
 use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::slider::{Slider, SliderEvent, SliderState};
 use serde_json::json;
 
 use crate::app::{AppStore, call_actions, media_cache, open_external, social_actions, updater_actions};
@@ -19,7 +20,10 @@ use crate::system::updater::{self, UpdatePhase, UpdateState};
 use crate::system::{SystemManager, sound, window_state};
 use crate::ui::common::{action_btn, modal_backdrop, modal_header, pill_badge};
 use crate::ui::icons::{IconKind, icon};
-use crate::ui::theme::{Palette, hex, hexa, palette, sync_gpui_component_theme};
+use crate::ui::theme::{
+    Palette, fpx, hex, hexa, msg_font_px_for_pct, palette, scale_f32, set_ui_scale, spx,
+    sync_gpui_component_theme,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SettingsTab {
@@ -80,11 +84,58 @@ fn apply_shell_patch(
 ) {
     let next = SystemManager::update_shell_settings(patch);
     let theme_now = next.theme.clone();
+    set_ui_scale(&next.font_size);
     store.update(cx, |s, cx| {
         s.shell_settings = next;
         cx.notify();
     });
     sync_gpui_component_theme(&theme_now, window, cx);
+}
+
+fn apply_font_scale(
+    store: &Entity<AppStore>,
+    pct: u16,
+    window: Option<&mut Window>,
+    cx: &mut App,
+) {
+    let formatted = window_state::format_font_scale_pct(pct);
+    apply_shell_patch(store, json!({ "font_size": formatted }), window, cx);
+}
+
+fn format_last_sync_label(last_sync_ms: i64, lang: Lang) -> String {
+    if last_sync_ms <= 0 {
+        return t(
+            lang,
+            "Lần đồng bộ gần nhất: Chưa đồng bộ",
+            "Last sync: Not synced yet",
+        )
+        .to_string();
+    }
+    let formatted = time::OffsetDateTime::from_unix_timestamp(last_sync_ms / 1000)
+        .ok()
+        .map(|dt| {
+            let local = time::UtcOffset::current_local_offset()
+                .map(|off| dt.to_offset(off))
+                .unwrap_or(dt);
+            format!(
+                "{:02}:{:02} · {:02}/{:02}/{:04}",
+                local.hour(),
+                local.minute(),
+                local.day(),
+                local.month() as u8,
+                local.year()
+            )
+        });
+    match formatted {
+        Some(ts) => {
+            if lang.is_en() {
+                format!("Last sync: {ts}")
+            } else {
+                format!("Lần đồng bộ gần nhất: {ts}")
+            }
+        }
+        None => t(lang, "Lần đồng bộ gần nhất: Chưa rõ", "Last sync: Unknown").to_string(),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -139,7 +190,7 @@ fn grouped_toggle_row(
                 .gap(px(2.0))
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.text)
                         .whitespace_normal()
@@ -147,7 +198,7 @@ fn grouped_toggle_row(
                 )
                 .child(
                     div()
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .text_color(pal.muted)
                         .whitespace_normal()
                         .child(desc.into()),
@@ -182,7 +233,7 @@ fn kbd_chip(keys: &'static str, label: &'static str, pal: Palette) -> AnyElement
                 .bg(pal.surface3)
                 .border_1()
                 .border_color(pal.border_strong)
-                .text_size(px(10.5))
+                .text_size(fpx(10.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pal.text2)
                 .whitespace_nowrap()
@@ -190,7 +241,7 @@ fn kbd_chip(keys: &'static str, label: &'static str, pal: Palette) -> AnyElement
         )
         .child(
             div()
-                .text_size(px(11.5))
+                .text_size(fpx(11.5))
                 .text_color(pal.muted)
                 .whitespace_nowrap()
                 .child(label),
@@ -209,7 +260,7 @@ fn footer_link(
         .px(px(4.0))
         .py(px(2.0))
         .rounded(px(5.0))
-        .text_size(px(11.5))
+        .text_size(fpx(11.5))
         .font_weight(FontWeight::MEDIUM)
         .text_color(pal.muted)
         .cursor_pointer()
@@ -314,8 +365,8 @@ fn seg_btn(
         .id(id)
         .flex_1()
         .min_w_0()
-        .h(px(30.0))
-        .px(px(8.0))
+        .h(spx(30.0))
+        .px(spx(8.0))
         .rounded(px(7.0))
         .bg(bg)
         .border_1()
@@ -324,7 +375,7 @@ fn seg_btn(
         .items_center()
         .justify_center()
         .gap(px(5.0))
-        .text_size(px(12.0))
+        .text_size(fpx(12.0))
         .font_weight(if active {
             FontWeight::SEMIBOLD
         } else {
@@ -362,7 +413,8 @@ fn inline_seg_card(
         pal.surface2
     };
     let mut seg_wrap = div()
-        .w(px(282.0))
+        .w(spx(282.0))
+        .max_w_full()
         .flex_shrink_0()
         .flex()
         .items_center()
@@ -409,7 +461,7 @@ fn inline_seg_card(
                 )
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.text)
                         .child(title),
@@ -472,7 +524,7 @@ fn toggle_row(
                 .gap(px(2.0))
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.text)
                         .whitespace_normal()
@@ -480,7 +532,7 @@ fn toggle_row(
                 )
                 .child(
                     div()
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .text_color(pal.muted)
                         .whitespace_normal()
                         .child(desc.into()),
@@ -505,7 +557,7 @@ fn toggle_row(
 fn section_title(label: impl Into<SharedString>, pal: Palette) -> AnyElement {
     div()
         .px(px(2.0))
-        .text_size(px(11.5))
+        .text_size(fpx(11.5))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(pal.muted)
         .child(label.into())
@@ -527,6 +579,9 @@ pub struct SettingsModalView {
     qr_input: Entity<InputState>,
     qr_edit_input: Entity<InputState>,
     editing_qr_idx: Option<usize>,
+    font_scale_slider: Entity<SliderState>,
+    preview_scale_pct: Option<u16>,
+    last_synced_scale_pct: u16,
     last_lang: Lang,
     _subs: Vec<Subscription>,
 }
@@ -535,7 +590,17 @@ impl SettingsModalView {
     pub fn new(store: Entity<AppStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         sound::prepare(&sound::sounds_dir());
 
-        let lang = store.read(cx).lang();
+        let (lang, initial_scale_pct) = {
+            let s = store.read(cx);
+            (s.lang(), s.shell_settings.font_scale_pct())
+        };
+        let font_scale_slider = cx.new(|_| {
+            SliderState::new()
+                .min(window_state::FONT_SCALE_MIN_PCT as f32)
+                .max(window_state::FONT_SCALE_MAX_PCT as f32)
+                .step(window_state::FONT_SCALE_STEP_PCT as f32)
+                .default_value(initial_scale_pct as f32)
+        });
         let pin_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t(lang, "Nhập 4 chữ số (vd 1234)", "Enter 4 digits (e.g. 1234)"))
@@ -591,6 +656,30 @@ impl SettingsModalView {
                 }
             },
         ));
+        subs.push(cx.subscribe_in(
+            &font_scale_slider,
+            window,
+            |this, _, ev: &SliderEvent, window, cx| match ev {
+                SliderEvent::Change(val) => {
+                    let pct = (val.end().round() as u16).clamp(
+                        window_state::FONT_SCALE_MIN_PCT,
+                        window_state::FONT_SCALE_MAX_PCT,
+                    );
+                    this.preview_scale_pct = Some(pct);
+                    cx.notify();
+                }
+                SliderEvent::Release(val) => {
+                    let pct = (val.end().round() as u16).clamp(
+                        window_state::FONT_SCALE_MIN_PCT,
+                        window_state::FONT_SCALE_MAX_PCT,
+                    );
+                    this.preview_scale_pct = None;
+                    this.last_synced_scale_pct = pct;
+                    apply_font_scale(&this.store, pct, Some(window), cx);
+                    cx.notify();
+                }
+            },
+        ));
 
         Self {
             store,
@@ -603,6 +692,9 @@ impl SettingsModalView {
             qr_input,
             qr_edit_input,
             editing_qr_idx: None,
+            font_scale_slider,
+            preview_scale_pct: None,
+            last_synced_scale_pct: initial_scale_pct,
             last_lang: lang,
             _subs: subs,
         }
@@ -739,6 +831,252 @@ impl SettingsModalView {
         cx.notify();
     }
 
+    fn render_font_scale_card(
+        &self,
+        lang: Lang,
+        display_pct: u16,
+        saved_pct: u16,
+        preview_msg_px: f32,
+        pal: Palette,
+    ) -> AnyElement {
+        let presets: [u16; 7] = [90, 100, 125, 150, 175, 200, 250];
+        let at_min = saved_pct <= window_state::FONT_SCALE_MIN_PCT;
+        let at_max = saved_pct >= window_state::FONT_SCALE_MAX_PCT;
+        let preview_px_label = if (preview_msg_px.fract() - 0.0).abs() < 0.05 {
+            format!("{:.0}px", preview_msg_px)
+        } else {
+            format!("{:.1}px", preview_msg_px)
+        };
+
+        let st_dec = self.store.clone();
+        let sl_dec = self.font_scale_slider.clone();
+        let st_inc = self.store.clone();
+        let sl_inc = self.font_scale_slider.clone();
+        let st_rst = self.store.clone();
+        let sl_rst = self.font_scale_slider.clone();
+
+        let step_btn = |id: &'static str, label: &'static str, disabled: bool| {
+            let mut el = div()
+                .id(id)
+                .w(spx(28.0))
+                .h(spx(28.0))
+                .rounded(px(8.0))
+                .bg(pal.surface2)
+                .border_1()
+                .border_color(pal.border)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(fpx(14.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(if disabled { pal.muted } else { pal.text });
+            if !disabled {
+                el = el
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(pal.surface3).border_color(pal.border_strong));
+            }
+            el.child(label)
+        };
+
+        let mut chips_row = div().flex().flex_wrap().items_center().gap(spx(5.0));
+        for preset in presets {
+            let active = display_pct == preset;
+            let st_p = self.store.clone();
+            let sl_p = self.font_scale_slider.clone();
+            chips_row = chips_row.child(
+                div()
+                    .id(("set-font-preset", preset as u64))
+                    .px(spx(8.0))
+                    .py(spx(4.0))
+                    .rounded(px(7.0))
+                    .bg(if active { pal.accent_soft } else { pal.surface2 })
+                    .border_1()
+                    .border_color(if active { pal.accent } else { pal.border })
+                    .text_size(fpx(11.5))
+                    .font_weight(if active {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
+                    })
+                    .text_color(if active { pal.accent_fg } else { pal.text2 })
+                    .cursor_pointer()
+                    .hover(move |s| {
+                        if active {
+                            s
+                        } else {
+                            s.bg(pal.surface3).text_color(pal.text)
+                        }
+                    })
+                    .on_click(move |_, window, cx| {
+                        apply_font_scale(&st_p, preset, Some(window), cx);
+                        sl_p.update(cx, |st, cx| st.set_value(preset as f32, window, cx));
+                    })
+                    .child(format!("{preset}%")),
+            );
+        }
+
+        let mut header_right = div()
+            .flex()
+            .items_center()
+            .gap(spx(6.0))
+            .flex_shrink_0()
+            .child(
+                div()
+                    .px(spx(8.0))
+                    .py(spx(3.0))
+                    .rounded(px(7.0))
+                    .bg(pal.accent_soft)
+                    .border_1()
+                    .border_color(pal.accent)
+                    .text_size(fpx(12.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(pal.accent_fg)
+                    .child(format!("{display_pct}% · {preview_px_label}")),
+            );
+        if display_pct != window_state::FONT_SCALE_DEFAULT_PCT {
+            header_right = header_right.child(
+                div()
+                    .id("set-font-scale-reset")
+                    .px(spx(8.0))
+                    .py(spx(3.0))
+                    .rounded(px(7.0))
+                    .bg(pal.surface2)
+                    .border_1()
+                    .border_color(pal.border)
+                    .text_size(fpx(11.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(pal.text2)
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(pal.surface3).text_color(pal.text))
+                    .on_click(move |_, window, cx| {
+                        let def = window_state::FONT_SCALE_DEFAULT_PCT;
+                        apply_font_scale(&st_rst, def, Some(window), cx);
+                        sl_rst.update(cx, |st, cx| st.set_value(def as f32, window, cx));
+                    })
+                    .child(t(lang, "Mặc định", "Reset")),
+            );
+        }
+
+        div()
+            .p(spx(12.0))
+            .rounded(px(12.0))
+            .bg(pal.surface)
+            .border_1()
+            .border_color(pal.border)
+            .flex()
+            .flex_col()
+            .gap(spx(10.0))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(spx(8.0))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(spx(8.0))
+                            .min_w_0()
+                            .child(icon(IconKind::Sliders, 15.0, pal.muted))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(1.0))
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_size(fpx(13.0))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(pal.text)
+                                            .child(t(
+                                                lang,
+                                                "Tỉ lệ cỡ chữ ứng dụng & tin nhắn",
+                                                "App & message font scale",
+                                            )),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(fpx(11.0))
+                                            .text_color(pal.muted)
+                                            .child("75% – 250% (Ctrl + / Ctrl - / Ctrl 0)"),
+                                    ),
+                            ),
+                    )
+                    .child(header_right),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(spx(8.0))
+                    .child(
+                        step_btn("set-font-scale-dec", "-", at_min).on_click(move |_, window, cx| {
+                            let cur = st_dec.read(cx).shell_settings.font_scale_pct();
+                            let next = window_state::step_font_scale_pct(cur, false);
+                            if next != cur {
+                                apply_font_scale(&st_dec, next, Some(window), cx);
+                                sl_dec.update(cx, |st, cx| st.set_value(next as f32, window, cx));
+                            }
+                        }),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .px(px(4.0))
+                            .child(Slider::new(&self.font_scale_slider).horizontal()),
+                    )
+                    .child(
+                        step_btn("set-font-scale-inc", "+", at_max).on_click(move |_, window, cx| {
+                            let cur = st_inc.read(cx).shell_settings.font_scale_pct();
+                            let next = window_state::step_font_scale_pct(cur, true);
+                            if next != cur {
+                                apply_font_scale(&st_inc, next, Some(window), cx);
+                                sl_inc.update(cx, |st, cx| st.set_value(next as f32, window, cx));
+                            }
+                        }),
+                    ),
+            )
+            .child(chips_row)
+            .child(
+                div()
+                    .p(spx(10.0))
+                    .rounded(px(9.0))
+                    .bg(pal.chat_bg)
+                    .border_1()
+                    .border_color(pal.border)
+                    .flex()
+                    .flex_col()
+                    .gap(spx(5.0))
+                    .child(
+                        div()
+                            .text_size(fpx(11.0))
+                            .text_color(pal.muted)
+                            .child(t(lang, "Xem trước cỡ chữ tin nhắn:", "Message text preview:")),
+                    )
+                    .child(
+                        div()
+                            .self_start()
+                            .max_w_full()
+                            .px(spx(11.0))
+                            .py(spx(7.0))
+                            .rounded(px(12.0))
+                            .bg(pal.mine)
+                            .text_size(px(preview_msg_px))
+                            .line_height(px((preview_msg_px * 1.4).round()))
+                            .text_color(pal.text)
+                            .child(t(
+                                lang,
+                                "Xin chào! Cỡ chữ tin nhắn & giao diện sẽ hiển thị như thế này.",
+                                "Hello! Messages and app text will scale to this size.",
+                            )),
+                    ),
+            )
+            .into_any_element()
+    }
+
     // -----------------------------------------------------------------------
     // Tab 1: Chung (General)
     // -----------------------------------------------------------------------
@@ -751,16 +1089,15 @@ impl SettingsModalView {
     ) -> AnyElement {
         let cur_lang = lang.code();
         let cur_theme = cfg.theme.clone();
-        let cur_font = cfg.font_size.clone();
+        let saved_scale_pct = cfg.font_scale_pct();
+        let display_scale_pct = self.preview_scale_pct.unwrap_or(saved_scale_pct);
+        let preview_msg_px = msg_font_px_for_pct(display_scale_pct);
 
         let st_th_dark = self.store.clone();
         let st_th_light = self.store.clone();
         let st_th_sys = self.store.clone();
         let st_lang_vi = self.store.clone();
         let st_lang_en = self.store.clone();
-        let st_fn_sm = self.store.clone();
-        let st_fn_md = self.store.clone();
-        let st_fn_lg = self.store.clone();
         let st_enter = self.store.clone();
         let st_noti = self.store.clone();
         let st_preview = self.store.clone();
@@ -871,58 +1208,13 @@ impl SettingsModalView {
                     ),
                 ],
             ))
-            // 3. Cỡ chữ tin nhắn (Nhỏ / Vừa / Lớn)
-            .child(inline_seg_card(
-                IconKind::Sliders,
-                t(lang, "Cỡ chữ tin nhắn", "Font size"),
+            // 3. Tỉ lệ cỡ chữ ứng dụng & tin nhắn (% Scale cho màn hình độ phân giải cao)
+            .child(self.render_font_scale_card(
+                lang,
+                display_scale_pct,
+                saved_scale_pct,
+                preview_msg_px,
                 pal,
-                vec![
-                    seg_btn(
-                        "set-font-sm",
-                        None,
-                        t(lang, "Nhỏ", "Small"),
-                        cur_font == "sm" || cur_font == "small",
-                        pal,
-                        move |window, cx| {
-                            apply_shell_patch(
-                                &st_fn_sm,
-                                json!({ "font_size": "sm" }),
-                                Some(window),
-                                cx,
-                            );
-                        },
-                    ),
-                    seg_btn(
-                        "set-font-md",
-                        None,
-                        t(lang, "Vừa", "Medium"),
-                        cur_font == "md" || cur_font == "medium" || cur_font.is_empty(),
-                        pal,
-                        move |window, cx| {
-                            apply_shell_patch(
-                                &st_fn_md,
-                                json!({ "font_size": "md" }),
-                                Some(window),
-                                cx,
-                            );
-                        },
-                    ),
-                    seg_btn(
-                        "set-font-lg",
-                        None,
-                        t(lang, "Lớn", "Large"),
-                        cur_font == "lg" || cur_font == "large",
-                        pal,
-                        move |window, cx| {
-                            apply_shell_patch(
-                                &st_fn_lg,
-                                json!({ "font_size": "lg" }),
-                                Some(window),
-                                cx,
-                            );
-                        },
-                    ),
-                ],
             ))
             .child(
                 div()
@@ -1003,8 +1295,8 @@ impl SettingsModalView {
                 ),
                 t(
                     lang,
-                    "Vẫn bắn thông báo khi Zalux đang hiện phía trước",
-                    "Send alerts even when Zalux is in foreground",
+                    "Vẫn bắn thông báo khi Zalo đang hiện phía trước",
+                    "Send alerts even when Zalo is in foreground",
                 ),
                 cfg.notify_when_focused,
                 !cfg.notifications,
@@ -1056,7 +1348,7 @@ impl SettingsModalView {
                             .gap(px(2.0))
                             .child(
                                 div()
-                                    .text_size(px(12.5))
+                                    .text_size(fpx(12.5))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pal.text)
                                     .child(t(
@@ -1067,7 +1359,7 @@ impl SettingsModalView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.0))
+                                    .text_size(fpx(11.0))
                                     .text_color(pal.muted)
                                     .truncate()
                                     .child(eff_str),
@@ -1091,7 +1383,7 @@ impl SettingsModalView {
                                     .flex()
                                     .items_center()
                                     .gap(px(5.0))
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pal.accent_fg)
                                     .cursor_pointer()
@@ -1138,7 +1430,7 @@ impl SettingsModalView {
                                         .flex()
                                         .items_center()
                                         .gap(px(4.0))
-                                        .text_size(px(11.5))
+                                        .text_size(fpx(11.5))
                                         .text_color(pal.muted)
                                         .cursor_pointer()
                                         .hover(move |s| s.bg(pal.surface3))
@@ -1168,7 +1460,7 @@ impl SettingsModalView {
                                     .flex()
                                     .items_center()
                                     .gap(px(5.0))
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pie_fg)
                                     .cursor_pointer()
@@ -1311,12 +1603,12 @@ impl SettingsModalView {
                             .flex_1()
                             .min_w_0()
                             .whitespace_normal()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.text2)
                             .child(t(
                                 lang,
-                                "Các tuỳ chọn này chỉ áp dụng cho Zalux trên máy tính, không đổi cài đặt Zalo điện thoại.",
-                                "These shields apply locally inside Zalux on desktop without modifying your Zalo mobile settings.",
+                                "Các tuỳ chọn này chỉ áp dụng cho Zalo trên máy tính, không đổi cài đặt Zalo điện thoại.",
+                                "These shields apply locally inside Zalo on desktop without modifying your Zalo mobile settings.",
                             )),
                     ),
             )
@@ -1354,7 +1646,7 @@ impl SettingsModalView {
                             .flex_1()
                             .min_w_0()
                             .whitespace_normal()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(if count > 0 { pal.green } else { pal.muted })
                             .child(status_text),
                     ),
@@ -1457,7 +1749,7 @@ impl SettingsModalView {
                     .flex()
                     .items_center()
                     .gap(px(4.0))
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(pal.green)
                     .child(icon(IconKind::Check, 11.5, pal.green))
@@ -1474,7 +1766,7 @@ impl SettingsModalView {
                     .bg(pal.surface2)
                     .border_1()
                     .border_color(pal.border)
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(pal.text2)
                     .cursor_pointer()
@@ -1544,7 +1836,7 @@ impl SettingsModalView {
                     div()
                         .flex_1()
                         .min_w(px(0.0))
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(if is_selected {
                             FontWeight::SEMIBOLD
                         } else {
@@ -1639,7 +1931,7 @@ impl SettingsModalView {
                             ))
                             .child(
                                 div()
-                                    .text_size(px(12.5))
+                                    .text_size(fpx(12.5))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(if sub == 0 { pal.accent_fg } else { pal.text2 })
                                     .child(t(lang, "Nhạc chuông", "Ringtones")),
@@ -1688,7 +1980,7 @@ impl SettingsModalView {
                             ))
                             .child(
                                 div()
-                                    .text_size(px(12.5))
+                                    .text_size(fpx(12.5))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(if sub == 1 { pal.accent_fg } else { pal.text2 })
                                     .child(t(lang, "Thông báo", "Notifications")),
@@ -1743,7 +2035,7 @@ impl SettingsModalView {
                     .bg(pal.surface)
                     .border_1()
                     .border_color(pal.border)
-                    .text_size(px(12.0))
+                    .text_size(fpx(12.0))
                     .text_color(pal.muted)
                     .child(t(
                         lang,
@@ -1764,7 +2056,7 @@ impl SettingsModalView {
                     .items_center()
                     .justify_center()
                     .flex_shrink_0()
-                    .text_size(px(11.0))
+                    .text_size(fpx(11.0))
                     .font_weight(FontWeight::BOLD)
                     .text_color(pal.muted)
                     .child(format!("{}", idx + 1));
@@ -1876,7 +2168,7 @@ impl SettingsModalView {
                                     .px(px(6.0))
                                     .py(px(4.0))
                                     .rounded(px(7.0))
-                                    .text_size(px(12.5))
+                                    .text_size(fpx(12.5))
                                     .text_color(pal.text)
                                     .cursor_pointer()
                                     .hover(move |s| s.bg(pal.surface2))
@@ -1956,7 +2248,7 @@ impl SettingsModalView {
                     .gap(px(8.0))
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text2)
                             .child(head_label),
@@ -1970,7 +2262,7 @@ impl SettingsModalView {
                             .flex()
                             .items_center()
                             .gap(px(5.0))
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.accent_fg)
                             .cursor_pointer()
@@ -2015,7 +2307,7 @@ impl SettingsModalView {
                             .rounded(px(8.0))
                             .bg(pal.accent)
                             .text_color(pal.accent_ink)
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .when(count >= 5, |d| d.opacity(0.45))
                             .when(count < 5, |d| {
@@ -2208,7 +2500,7 @@ impl SettingsModalView {
                 .bg(pal.surface2)
                 .border_1()
                 .border_color(pal.border)
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(pal.muted)
                 .whitespace_nowrap()
@@ -2222,7 +2514,7 @@ impl SettingsModalView {
                 .bg(pal.accent_soft)
                 .border_1()
                 .border_color(hexa(0x3f9bff, 0.30))
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(pal.accent_fg)
                 .whitespace_nowrap()
@@ -2234,7 +2526,7 @@ impl SettingsModalView {
                 .py(px(7.0))
                 .rounded(px(9.0))
                 .bg(pal.accent_soft)
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(pal.accent_fg)
                 .whitespace_nowrap()
@@ -2263,7 +2555,7 @@ impl SettingsModalView {
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .text_size(px(12.0))
+                    .text_size(fpx(12.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .whitespace_nowrap()
                     .flex_shrink_0()
@@ -2288,7 +2580,7 @@ impl SettingsModalView {
                 .flex()
                 .items_center()
                 .gap(px(6.0))
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .whitespace_nowrap()
                 .flex_shrink_0()
@@ -2320,7 +2612,7 @@ impl SettingsModalView {
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .text_size(px(12.0))
+                    .text_size(fpx(12.0))
                     .font_weight(FontWeight::MEDIUM)
                     .whitespace_nowrap()
                     .flex_shrink_0()
@@ -2373,10 +2665,10 @@ impl SettingsModalView {
                                     .gap(px(7.0))
                                     .child(
                                         div()
-                                            .text_size(px(14.5))
+                                            .text_size(fpx(14.5))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(pal.text)
-                                            .child("Zalux"),
+                                            .child("Zalo"),
                                     )
                                     .child(pill_badge(
                                         cur_ver,
@@ -2394,7 +2686,7 @@ impl SettingsModalView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(12.0))
+                                    .text_size(fpx(12.0))
                                     .text_color(status_color)
                                     .whitespace_normal()
                                     .child(status_text),
@@ -2440,7 +2732,7 @@ impl SettingsModalView {
                     div()
                         .flex_1()
                         .min_w(px(0.0))
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .text_color(pal.muted)
                         .whitespace_normal()
                         .child(notes),
@@ -2449,7 +2741,7 @@ impl SettingsModalView {
                 notes_row = notes_row.child(
                     div()
                         .id("set-sys-release-notes")
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(pal.accent_fg)
                         .whitespace_nowrap()
@@ -2467,7 +2759,140 @@ impl SettingsModalView {
         }
 
         let st_auto = self.store.clone();
+        let st_min = self.store.clone();
         let st_upd = self.store.clone();
+        let st_sync = self.store.clone();
+        let st_sync_now = self.store.clone();
+        let last_sync_label = format_last_sync_label(cfg.last_sync_ms, lang);
+        let interval_chips = if cfg.auto_sync_on_startup {
+            let cur_h = cfg.auto_sync_min_interval_hours;
+            let mut row = div()
+                .w_full()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(px(6.0))
+                .child(
+                    div()
+                        .text_size(fpx(11.5))
+                        .text_color(pal.muted)
+                        .mr(px(2.0))
+                        .child(t(lang, "Chỉ đồng bộ nếu cách lần trước:", "Only sync if elapsed:")),
+                );
+            for (h, lbl_vi, lbl_en, cid) in [
+                (0u32, "Mỗi lần mở", "Every launch", "set-sys-sync-int-0"),
+                (1u32, "> 1 giờ", "> 1h", "set-sys-sync-int-1"),
+                (4u32, "> 4 giờ", "> 4h", "set-sys-sync-int-4"),
+                (12u32, "> 12 giờ", "> 12h", "set-sys-sync-int-12"),
+                (24u32, "> 24 giờ", "> 24h", "set-sys-sync-int-24"),
+            ] {
+                let active = cur_h == h;
+                let st_h = self.store.clone();
+                row = row.child(
+                    div()
+                        .id(cid)
+                        .px(px(9.0))
+                        .py(px(4.0))
+                        .rounded(px(7.0))
+                        .bg(if active { pal.accent_soft } else { pal.surface2 })
+                        .border_1()
+                        .border_color(if active {
+                            hexa(0x3f9bff, 0.36)
+                        } else {
+                            pal.border
+                        })
+                        .text_size(fpx(11.0))
+                        .font_weight(if active {
+                            FontWeight::SEMIBOLD
+                        } else {
+                            FontWeight::MEDIUM
+                        })
+                        .text_color(if active { pal.accent_fg } else { pal.text2 })
+                        .cursor_pointer()
+                        .hover(move |s| {
+                            if active {
+                                s
+                            } else {
+                                s.bg(pal.surface3)
+                            }
+                        })
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            apply_shell_patch(
+                                &st_h,
+                                json!({ "auto_sync_min_interval_hours": h }),
+                                Some(window),
+                                cx,
+                            );
+                        })
+                        .child(t(lang, lbl_vi, lbl_en)),
+                );
+            }
+            Some(row)
+        } else {
+            None
+        };
+        let sync_subpanel = div()
+            .w_full()
+            .px(px(14.0))
+            .py(px(10.0))
+            .border_t_1()
+            .border_color(pal.line_soft)
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .when_some(interval_chips, |el, row| el.child(row))
+            .child(
+                div()
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.0))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .text_size(fpx(11.5))
+                            .text_color(pal.muted)
+                            .truncate()
+                            .child(last_sync_label),
+                    )
+                    .child(
+                        div()
+                            .id("set-sys-sync-now")
+                            .px(px(10.0))
+                            .py(px(5.0))
+                            .rounded(px(8.0))
+                            .bg(pal.surface2)
+                            .border_1()
+                            .border_color(pal.border_strong)
+                            .flex()
+                            .items_center()
+                            .gap(px(5.0))
+                            .text_size(fpx(11.5))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(pal.text)
+                            .whitespace_nowrap()
+                            .flex_shrink_0()
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(pal.surface3))
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                let should_start = st_sync_now.update(cx, |s, cx| {
+                                    s.settings_open = false;
+                                    s.sync_open = true;
+                                    cx.notify();
+                                    !s.sync_progress.running
+                                });
+                                if should_start {
+                                    call_actions::sync_start_now(st_sync_now.clone(), cx);
+                                }
+                            })
+                            .child(icon(IconKind::Sync, 12.0, pal.accent_fg))
+                            .child(t(lang, "Đồng bộ ngay", "Sync now")),
+                    ),
+            );
 
         // Tầng 2: Khối gộp công tắc Hệ thống (1 khung, kẻ mảnh line_soft)
         let system_group = div()
@@ -2489,8 +2914,8 @@ impl SettingsModalView {
                 ),
                 t(
                     lang,
-                    "Tự mở Zalux khi bạn đăng nhập máy tính",
-                    "Launch Zalux automatically when you sign in",
+                    "Tự mở Zalo khi bạn đăng nhập máy tính",
+                    "Launch Zalo automatically when you sign in",
                 ),
                 cfg.autostart,
                 false,
@@ -2498,6 +2923,27 @@ impl SettingsModalView {
                 pal,
                 move |v, window, cx| {
                     apply_shell_patch(&st_auto, json!({ "autostart": v }), Some(window), cx);
+                },
+            ))
+            .child(grouped_toggle_row(
+                "set-sys-start-minimized",
+                IconKind::Minimize,
+                t(
+                    lang,
+                    "Khởi động thu nhỏ xuống khay hệ thống",
+                    "Start minimized to tray",
+                ),
+                t(
+                    lang,
+                    "Mở ứng dụng chạy ngầm ở khay hệ thống khi đã đăng nhập sẵn",
+                    "Launch hidden in the system tray when already signed in",
+                ),
+                cfg.start_minimized,
+                false,
+                true,
+                pal,
+                move |v, window, cx| {
+                    apply_shell_patch(&st_min, json!({ "start_minimized": v }), Some(window), cx);
                 },
             ))
             .child(grouped_toggle_row(
@@ -2525,7 +2971,34 @@ impl SettingsModalView {
                         cx,
                     );
                 },
-            ));
+            ))
+            .child(grouped_toggle_row(
+                "set-sys-autosync",
+                IconKind::Sync,
+                t(
+                    lang,
+                    "Tự động đồng bộ tin nhắn khi mở app",
+                    "Auto-sync messages on startup",
+                ),
+                t(
+                    lang,
+                    "Tự gửi yêu cầu đồng bộ lịch sử từ điện thoại khi khởi động để lấy tin nhắn bị thiếu",
+                    "Automatically request message history sync from your phone on launch",
+                ),
+                cfg.auto_sync_on_startup,
+                false,
+                true,
+                pal,
+                move |v, window, cx| {
+                    apply_shell_patch(
+                        &st_sync,
+                        json!({ "auto_sync_on_startup": v }),
+                        Some(window),
+                        cx,
+                    );
+                },
+            ))
+            .child(sync_subpanel);
 
         // Tầng 2b: Phím tắt gọn dạng kbd chips
         let shortcuts_card = div()
@@ -2551,6 +3024,11 @@ impl SettingsModalView {
                 "Ctrl+V",
                 t(lang, "Dán ảnh / tệp", "Paste media"),
                 pal,
+            ))
+            .child(kbd_chip(
+                "Ctrl +/-/0",
+                t(lang, "Phóng to / thu nhỏ chữ", "Zoom text"),
+                pal,
             ));
 
         // Tầng 3: Footer gọn — hàng link (3) nằm trên dòng disclaimer (4)
@@ -2570,14 +3048,14 @@ impl SettingsModalView {
                     .justify_center()
                     .gap(px(6.0))
                     .child(footer_link("set-sys-link-gh", "GitHub", updater::GITHUB_URL, pal))
-                    .child(div().text_size(px(11.0)).text_color(pal.faint).child("·"))
+                    .child(div().text_size(fpx(11.0)).text_color(pal.faint).child("·"))
                     .child(footer_link(
                         "set-sys-link-rel",
                         t(lang, "Ghi chú phát hành", "Release notes"),
                         updater::RELEASES_URL,
                         pal,
                     ))
-                    .child(div().text_size(px(11.0)).text_color(pal.faint).child("·"))
+                    .child(div().text_size(fpx(11.0)).text_color(pal.faint).child("·"))
                     .child(footer_link(
                         "set-sys-link-issues",
                         t(lang, "Báo lỗi", "Report issue"),
@@ -2587,13 +3065,13 @@ impl SettingsModalView {
             )
             .child(
                 div()
-                    .text_size(px(11.0))
+                    .text_size(fpx(11.0))
                     .text_color(pal.faint)
                     .text_center()
                     .child(t(
                         lang,
-                        "Zalux là dự án độc lập, không liên kết với VNG / Zalo.",
-                        "Zalux is an independent project, not affiliated with VNG / Zalo.",
+                        "Bản Zalo Desktop mã nguồn mở độc lập (GPL-3.0), không liên kết với VNG.",
+                        "Independent open-source Zalo Desktop client (GPL-3.0), not affiliated with VNG.",
                     )),
             );
 
@@ -2637,13 +3115,21 @@ impl Render for SettingsModalView {
         };
         if !is_open {
             self.was_open = false;
+            self.preview_scale_pct = None;
             return div().into_any_element();
         }
+        let cfg_scale_pct = cfg.font_scale_pct();
         if !self.was_open {
             self.was_open = true;
             if let Some(idx) = target_tab {
                 self.tab = SettingsTab::from_index(idx);
             }
+        }
+        if self.last_synced_scale_pct != cfg_scale_pct && self.preview_scale_pct.is_none() {
+            self.last_synced_scale_pct = cfg_scale_pct;
+            self.font_scale_slider.update(cx, |st, cx| {
+                st.set_value(cfg_scale_pct as f32, window, cx);
+            });
         }
         if self.last_lang != lang {
             self.last_lang = lang;
@@ -2729,10 +3215,10 @@ impl Render for SettingsModalView {
                     .child(header_logo)
                     .child(
                         div()
-                            .text_size(px(15.5))
+                            .text_size(fpx(15.5))
                             .font_weight(FontWeight::BOLD)
                             .text_color(pal.text)
-                            .child(t(lang, "Thiết lập Zalux", "Zalux Settings")),
+                            .child(t(lang, "Thiết lập Zalo", "Zalo Settings")),
                     ),
             )
             .child(
@@ -2813,7 +3299,7 @@ impl Render for SettingsModalView {
                 .items_center()
                 .justify_center()
                 .gap(px(5.0))
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(if is_active {
                     FontWeight::SEMIBOLD
                 } else {
@@ -2854,10 +3340,15 @@ impl Render for SettingsModalView {
             SettingsTab::System => self.render_system_tab(lang, &cfg, &update_state, pal),
         };
 
+        let vp = window.viewport_size();
+        let vw = f32::from(vp.width);
+        let vh = f32::from(vp.height);
+        let modal_w = scale_f32(560.0).min((vw - 32.0).max(320.0));
+        let modal_h = scale_f32(610.0).min((vh - 32.0).max(320.0));
         let card = div()
-            .w(px(560.0))
-            .h(px(590.0))
-            .max_h(px(620.0))
+            .w(px(modal_w))
+            .h(px(modal_h))
+            .max_h(px((vh - 24.0).max(320.0)))
             .rounded(px(16.0))
             .bg(pal.glass)
             .border_1()
@@ -2923,7 +3414,7 @@ fn sync_step_chip(label: &'static str, done: bool, active: bool, pal: Palette) -
         .flex()
         .items_center()
         .justify_center()
-        .text_size(px(11.5))
+        .text_size(fpx(11.5))
         .font_weight(if done || active {
             FontWeight::SEMIBOLD
         } else {
@@ -3015,8 +3506,8 @@ pub fn render_sync_modal(
         .gap(px(12.0))
         .child(
             div()
-                .text_size(px(12.5))
-                .line_height(px(18.0))
+                .text_size(fpx(12.5))
+                .line_height(fpx(18.0))
                 .text_color(pal.muted)
                 .child(t(
                     lang,
@@ -3086,14 +3577,14 @@ pub fn render_sync_modal(
                         .gap(px(8.0))
                         .child(
                             div()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.text)
                                 .child(format!("{}%", prog.percent)),
                         )
                         .child(
                             div()
-                                .text_size(px(11.5))
+                                .text_size(fpx(11.5))
                                 .text_color(pal.muted)
                                 .child(progress_meta),
                         ),
@@ -3108,7 +3599,7 @@ pub fn render_sync_modal(
             .py(px(8.0))
             .rounded(px(8.0))
             .bg(pal.surface3)
-            .text_size(px(11.5))
+            .text_size(fpx(11.5))
             .text_color(pal.text)
             .child(status_display),
     );
@@ -3123,7 +3614,7 @@ pub fn render_sync_modal(
                 .bg(hexa(0xf05d67, if pal.is_dark { 0.14 } else { 0.10 }))
                 .border_1()
                 .border_color(hexa(0xf05d67, 0.35))
-                .text_size(px(11.5))
+                .text_size(fpx(11.5))
                 .text_color(pal.danger)
                 .child(err),
         );
@@ -3136,7 +3627,7 @@ pub fn render_sync_modal(
             .rounded(px(9.0))
             .bg(pal.accent)
             .text_color(pal.accent_ink)
-            .text_size(px(12.5))
+            .text_size(fpx(12.5))
             .font_weight(FontWeight::MEDIUM)
             .opacity(0.65)
             .child(t(lang, "Đang đồng bộ…", "Syncing…"))
@@ -3197,8 +3688,8 @@ pub fn render_sync_modal(
     );
 
     let card = div()
-        .w(px(460.0))
-        .max_w(px(500.0))
+        .w(spx(460.0))
+        .max_w_full()
         .rounded(px(14.0))
         .bg(pal.glass)
         .border_1()

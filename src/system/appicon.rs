@@ -88,9 +88,9 @@ pub fn desktop_entry(exe: &str) -> String {
         "{MANAGED_MARKER} — ghi lại mỗi lần chạy; xoá file này để tắt.\n\
 [Desktop Entry]\n\
 Type=Application\n\
-Name=Zalux\n\
+Name=Zalo\n\
 GenericName=Zalo Client\n\
-Comment=Nhắn tin Zalo trên Linux (Zalux-R)\n\
+Comment=Nhắn tin Zalo trên Linux\n\
 Exec={}\n\
 Icon={APP_ID}\n\
 Terminal=false\n\
@@ -198,26 +198,30 @@ mod tests {
 
     #[test]
     fn data_dir_respects_xdg_and_home() {
+        let abs_xdg = if cfg!(windows) { r"C:\opt\data" } else { "/opt/data" };
+        let home = if cfg!(windows) { r"C:\home\u" } else { "/home/u" };
+        let fallback = PathBuf::from(home).join(".local/share");
+
         // XDG absolute thắng.
         assert_eq!(
-            data_dir_from(Some("/opt/data"), Some("/home/u")),
-            Some(PathBuf::from("/opt/data"))
+            data_dir_from(Some(abs_xdg), Some(home)),
+            Some(PathBuf::from(abs_xdg))
         );
         // XDG relative → bỏ, rớt về HOME.
         assert_eq!(
-            data_dir_from(Some("relative"), Some("/home/u")),
-            Some(PathBuf::from("/home/u/.local/share"))
+            data_dir_from(Some("relative"), Some(home)),
+            Some(fallback.clone())
         );
         // XDG rỗng → HOME.
         assert_eq!(
-            data_dir_from(Some("   "), Some("/home/u")),
-            Some(PathBuf::from("/home/u/.local/share"))
+            data_dir_from(Some("   "), Some(home)),
+            Some(fallback)
         );
         // Không HOME → None (bỏ qua cài, không panic).
         assert_eq!(data_dir_from(None, None), None);
         assert_eq!(
-            data_dir_from(Some("/opt/data"), None),
-            Some(PathBuf::from("/opt/data"))
+            data_dir_from(Some(abs_xdg), None),
+            Some(PathBuf::from(abs_xdg))
         );
     }
 

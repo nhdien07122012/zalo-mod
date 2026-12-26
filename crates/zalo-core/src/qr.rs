@@ -39,11 +39,7 @@ fn millis() -> i64 {
 }
 
 fn hostname() -> String {
-    std::fs::read_to_string("/etc/hostname")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "zalo-lite".to_string())
+    crate::context::device_name()
 }
 
 /// Cấu trúc tham số yêu cầu đăng nhập phiên desktop:

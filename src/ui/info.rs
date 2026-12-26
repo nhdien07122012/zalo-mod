@@ -30,7 +30,7 @@ use crate::ui::common::{
 use crate::ui::icons::{IconKind, icon};
 use crate::ui::media as m;
 use crate::ui::profile;
-use crate::ui::theme::{Palette, hex, hexa, palette};
+use crate::ui::theme::{Palette, hex, hexa, palette, fpx};
 
 // ---------------------------------------------------------------------------
 // Hỗ trợ thuần dùng chung giữa InfoPanelView, GroupCard & PersonCard
@@ -226,7 +226,7 @@ fn card_icon_btn(
         .id(id)
         .flex_1()
         .min_w_0()
-        .h(px(36.0))
+        .h(crate::ui::theme::spx(36.0))
         .px(px(11.0))
         .rounded(px(10.0))
         .bg(bg)
@@ -236,7 +236,7 @@ fn card_icon_btn(
         .items_center()
         .justify_center()
         .gap(px(6.0))
-        .text_size(px(12.5))
+        .text_size(fpx(12.5))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(fg)
         .whitespace_nowrap()
@@ -692,7 +692,7 @@ impl InfoPanelView {
                             .py(px(1.0))
                             .rounded(px(4.0))
                             .bg(hexa(0x000000, 0.70))
-                            .text_size(px(9.5))
+                            .text_size(fpx(9.5))
                             .font_weight(FontWeight::BOLD)
                             .text_color(hex(0xffffff))
                             .child("GIF"),
@@ -747,7 +747,7 @@ impl InfoPanelView {
             .flex()
             .items_center()
             .gap(px(5.0))
-            .text_size(px(11.0))
+            .text_size(fpx(11.0))
             .text_color(pal.muted);
 
         let sz = fmt_size(f.size);
@@ -851,14 +851,14 @@ impl InfoPanelView {
             .child(
                 div()
                     .w(px(34.0))
-                    .h(px(34.0))
+                    .h(crate::ui::theme::spx(34.0))
                     .rounded(px(8.0))
                     .bg(badge_bg)
                     .flex()
                     .items_center()
                     .justify_center()
                     .flex_shrink_0()
-                    .text_size(px(9.5))
+                    .text_size(fpx(9.5))
                     .font_weight(FontWeight::BOLD)
                     .text_color(hex(0xffffff))
                     .child(ext.chars().take(4).collect::<String>()),
@@ -872,7 +872,7 @@ impl InfoPanelView {
                     .gap(px(2.0))
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.text)
                             .truncate()
@@ -943,7 +943,7 @@ impl InfoPanelView {
                     .gap(px(2.0))
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.text)
                             .truncate()
@@ -954,7 +954,7 @@ impl InfoPanelView {
                             .flex()
                             .items_center()
                             .gap(px(4.0))
-                            .text_size(px(11.0))
+                            .text_size(fpx(11.0))
                             .child(
                                 div()
                                     .text_color(pal.accent_fg)
@@ -991,7 +991,7 @@ impl InfoPanelView {
 
         let header = div()
             .w_full()
-            .h(px(58.0))
+            .h(crate::ui::theme::spx(58.0))
             .px(px(12.0))
             .border_b_1()
             .border_color(pal.border)
@@ -1018,7 +1018,7 @@ impl InfoPanelView {
                     .child(icon(IconKind::ChevronLeft, 15.0, pal.text2))
                     .child(
                         div()
-                            .text_size(px(13.5))
+                            .text_size(fpx(13.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .child(t(lang, "Kho lưu trữ", "Shared storage")),
@@ -1072,7 +1072,7 @@ impl InfoPanelView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(if on { pal.accent_fg } else { pal.text2 })
                     .cursor_pointer()
@@ -1105,7 +1105,7 @@ impl InfoPanelView {
                 if media.photos.is_empty() {
                     body = body.child(
                         div()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(pal.muted)
                             .child(t(lang, "Chưa có ảnh/video", "No photos/videos yet")),
                     );
@@ -1122,7 +1122,7 @@ impl InfoPanelView {
                 if filt.is_empty() {
                     body = body.child(
                         div()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(pal.muted)
                             .child(t(lang, "Không có tệp phù hợp", "No matching files")),
                     );
@@ -1152,7 +1152,7 @@ impl InfoPanelView {
                 if filt.is_empty() {
                     body = body.child(
                         div()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(pal.muted)
                             .child(t(lang, "Không có liên kết phù hợp", "No matching links")),
                     );
@@ -1165,7 +1165,7 @@ impl InfoPanelView {
         }
 
         div()
-            .w(px(300.0))
+            .w(px((300.0 * crate::ui::theme::ui_scale().clamp(0.85, 1.75)).round()))
             .h_full()
             .flex_shrink_0()
             .bg(pal.bg2)
@@ -1291,7 +1291,7 @@ impl Render for InfoPanelView {
         let st_close = self.store.clone();
         let top_header = div()
             .w_full()
-            .h(px(58.0))
+            .h(crate::ui::theme::spx(58.0))
             .flex_shrink_0()
             .px(px(14.0))
             .border_b_1()
@@ -1301,7 +1301,7 @@ impl Render for InfoPanelView {
             .justify_between()
             .child(
                 div()
-                    .text_size(px(13.5))
+                    .text_size(fpx(13.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(pal.text)
                     .child(if is_group {
@@ -1456,7 +1456,7 @@ impl Render for InfoPanelView {
                 .max_w_full()
                 .child(
                     div()
-                        .text_size(px(15.0))
+                        .text_size(fpx(15.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.text)
                         .truncate()
@@ -1513,7 +1513,7 @@ impl Render for InfoPanelView {
         if is_group && group_total > 0 {
             identity = identity.child(
                 div()
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .text_color(pal.muted)
                     .child(format!(
                         "{group_total} {}",
@@ -1563,8 +1563,8 @@ impl Render for InfoPanelView {
                 )
                 .child(
                     div()
-                        .text_size(px(10.5))
-                        .line_height(px(13.0))
+                        .text_size(fpx(10.5))
+                        .line_height(fpx(13.0))
                         .text_color(if active { pal.accent_fg } else { pal.muted })
                         .text_center()
                         .max_w(px(68.0))
@@ -1723,7 +1723,7 @@ impl Render for InfoPanelView {
                 })
                 .child(
                     div()
-                        .text_size(px(12.5))
+                        .text_size(fpx(12.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.text)
                         .child(title),
@@ -1812,14 +1812,14 @@ impl Render for InfoPanelView {
                         .child(
                             div()
                                 .flex_1()
-                                .text_size(px(12.5))
+                                .text_size(fpx(12.5))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pal.text)
                                 .child(t(lang, "Thành viên nhóm", "Group members")),
                         )
                         .child(
                             div()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.muted)
                                 .child(group_total.to_string()),
@@ -1845,7 +1845,7 @@ impl Render for InfoPanelView {
                                 .items_center()
                                 .justify_center()
                                 .gap(px(5.0))
-                                .text_size(px(11.5))
+                                .text_size(fpx(11.5))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.accent_fg)
                                 .cursor_pointer()
@@ -1875,7 +1875,7 @@ impl Render for InfoPanelView {
                                 .items_center()
                                 .justify_center()
                                 .gap(px(5.0))
-                                .text_size(px(11.5))
+                                .text_size(fpx(11.5))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pal.text2)
                                 .cursor_pointer()
@@ -1909,7 +1909,7 @@ impl Render for InfoPanelView {
                         })
                         .child(
                             div()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .text_color(pal.muted)
                                 .child(t(lang, "Link tham gia nhóm", "Group invite link")),
                         )
@@ -1979,7 +1979,7 @@ impl Render for InfoPanelView {
                             div()
                                 .flex_1()
                                 .min_w(px(0.0))
-                                .text_size(px(11.5))
+                                .text_size(fpx(11.5))
                                 .text_color(pal.accent_fg)
                                 .truncate()
                                 .child(cur_link),
@@ -2020,7 +2020,7 @@ impl Render for InfoPanelView {
                 if media.photos.is_empty() {
                     sec_media = sec_media.child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.muted)
                             .child(t(
                                 lang,
@@ -2036,13 +2036,13 @@ impl Render for InfoPanelView {
                             div()
                                 .id("info-see-all-ph")
                                 .w_full()
-                                .h(px(30.0))
+                                .h(crate::ui::theme::spx(30.0))
                                 .rounded(px(7.0))
                                 .bg(pal.surface2)
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.text)
                                 .cursor_pointer()
@@ -2089,7 +2089,7 @@ impl Render for InfoPanelView {
                 if media.files.is_empty() {
                     sec_files = sec_files.child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.muted)
                             .child(t(
                                 lang,
@@ -2113,13 +2113,13 @@ impl Render for InfoPanelView {
                         div()
                             .id("info-see-all-fi")
                             .w_full()
-                            .h(px(30.0))
+                            .h(crate::ui::theme::spx(30.0))
                             .rounded(px(7.0))
                             .bg(pal.surface2)
                             .flex()
                             .items_center()
                             .justify_center()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .cursor_pointer()
@@ -2166,7 +2166,7 @@ impl Render for InfoPanelView {
                 if all_links.is_empty() {
                     sec_links = sec_links.child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.muted)
                             .child(t(
                                 lang,
@@ -2183,13 +2183,13 @@ impl Render for InfoPanelView {
                         div()
                             .id("info-see-all-lk")
                             .w_full()
-                            .h(px(30.0))
+                            .h(crate::ui::theme::spx(30.0))
                             .rounded(px(7.0))
                             .bg(pal.surface2)
                             .flex()
                             .items_center()
                             .justify_center()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .cursor_pointer()
@@ -2240,7 +2240,7 @@ impl Render for InfoPanelView {
                 if pinned.is_empty() {
                     pin_sec = pin_sec.child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.muted)
                             .child(t(lang, "Chưa có tin nhắn ghim", "No pinned messages")),
                     );
@@ -2333,7 +2333,7 @@ impl Render for InfoPanelView {
                                         .flex_col()
                                         .child(
                                             div()
-                                                .text_size(px(12.0))
+                                                .text_size(fpx(12.0))
                                                 .text_color(pal.text)
                                                 .truncate()
                                                 .child(pin_it.title.clone()),
@@ -2341,7 +2341,7 @@ impl Render for InfoPanelView {
                                         .when(!pin_it.sender.is_empty(), |el| {
                                             el.child(
                                                 div()
-                                                    .text_size(px(10.5))
+                                                    .text_size(fpx(10.5))
                                                     .text_color(pal.muted)
                                                     .truncate()
                                                     .child(pin_it.sender.clone()),
@@ -2448,7 +2448,7 @@ impl Render for InfoPanelView {
                 .bg(pal.accent_soft)
                 .border_1()
                 .border_color(pal.accent)
-                .text_size(px(10.5))
+                .text_size(fpx(10.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pal.accent_fg)
                 .cursor_pointer()
@@ -2483,7 +2483,7 @@ impl Render for InfoPanelView {
                 if polls.is_empty() {
                     poll_sec = poll_sec.child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.muted)
                             .child(t(
                                 lang,
@@ -2561,7 +2561,7 @@ impl Render for InfoPanelView {
                                         .flex_col()
                                         .child(
                                             div()
-                                                .text_size(px(12.0))
+                                                .text_size(fpx(12.0))
                                                 .font_weight(FontWeight::MEDIUM)
                                                 .text_color(pal.text)
                                                 .truncate()
@@ -2572,7 +2572,7 @@ impl Render for InfoPanelView {
                                                 .flex()
                                                 .items_center()
                                                 .gap(px(6.0))
-                                                .text_size(px(10.5))
+                                                .text_size(fpx(10.5))
                                                 .text_color(pal.muted)
                                                 .child(format!(
                                                     "{votes} {}",
@@ -2636,7 +2636,7 @@ impl Render for InfoPanelView {
                             .bg(if on { pal.accent_soft } else { pal.surface2 })
                             .border_1()
                             .border_color(if on { pal.accent } else { pal.border })
-                            .text_size(px(11.0))
+                            .text_size(fpx(11.0))
                             .text_color(if on { pal.accent_fg } else { pal.text2 })
                             .cursor_pointer()
                             .on_click(move |_, _, cx| {
@@ -2676,7 +2676,7 @@ impl Render for InfoPanelView {
                 if reminders.is_empty() {
                     rem_sec = rem_sec.child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.muted)
                             .child(t(lang, "Chưa có nhắc hẹn", "No reminders yet")),
                     );
@@ -2756,14 +2756,14 @@ impl Render for InfoPanelView {
                                         .flex_col()
                                         .child(
                                             div()
-                                                .text_size(px(12.0))
+                                                .text_size(fpx(12.0))
                                                 .text_color(pal.text)
                                                 .truncate()
                                                 .child(r.title.clone()),
                                         )
                                         .child(
                                             div()
-                                                .text_size(px(10.5))
+                                                .text_size(fpx(10.5))
                                                 .text_color(pal.muted)
                                                 .child(fmt_time(r.ts)),
                                         ),
@@ -2864,14 +2864,14 @@ impl Render for InfoPanelView {
                 if todo_loading && todos.is_empty() {
                     todo_sec = todo_sec.child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.muted)
                             .child(t(lang, "Đang tải công việc…", "Loading tasks…")),
                     );
                 } else if todos.is_empty() {
                     todo_sec = todo_sec.child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.muted)
                             .child(t(lang, "Chưa có công việc nào", "No tasks yet")),
                     );
@@ -2910,7 +2910,7 @@ impl Render for InfoPanelView {
                                     div()
                                         .flex_1()
                                         .min_w(px(0.0))
-                                        .text_size(px(12.0))
+                                        .text_size(fpx(12.0))
                                         .text_color(if done { pal.muted } else { pal.text })
                                         .when(done, |el| el.line_through())
                                         .truncate()
@@ -3000,7 +3000,7 @@ impl Render for InfoPanelView {
                                             .flex_col()
                                             .child(
                                                 div()
-                                                    .text_size(px(12.5))
+                                                    .text_size(fpx(12.5))
                                                     .text_color(pal.text)
                                                     .child(t(
                                                         lang,
@@ -3010,7 +3010,7 @@ impl Render for InfoPanelView {
                                             )
                                             .child(
                                                 div()
-                                                    .text_size(px(11.0))
+                                                    .text_size(fpx(11.0))
                                                     .text_color(pal.muted)
                                                     .child(ttl_label(cur_ttl, lang)),
                                             ),
@@ -3048,7 +3048,7 @@ impl Render for InfoPanelView {
                                     .bg(if on { pal.accent_soft } else { pal.surface2 })
                                     .border_1()
                                     .border_color(if on { pal.accent } else { pal.border })
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .text_color(if on { pal.accent_fg } else { pal.text2 })
                                     .cursor_pointer()
                                     .on_click(move |_, _, cx| {
@@ -3129,7 +3129,7 @@ impl Render for InfoPanelView {
                                 .child(icon(IconKind::EyeOff, 15.0, pal.muted))
                                 .child(
                                     div()
-                                        .text_size(px(12.5))
+                                        .text_size(fpx(12.5))
                                         .text_color(pal.text)
                                         .child(t(lang, "Ẩn trò chuyện", "Hide conversation")),
                                 ),
@@ -3170,7 +3170,7 @@ impl Render for InfoPanelView {
                     .child(icon(kind, 14.0, pal.danger))
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.danger)
                             .child(lbl),
@@ -3304,11 +3304,16 @@ impl Render for InfoPanelView {
         }
 
         let live_vw = f32::from(window.viewport_size().width);
-        let is_overlay = live_vw > 100.0 && live_vw < 1160.0;
+        let panel_scale = crate::ui::theme::ui_scale().clamp(0.85, 1.75);
+        let is_overlay =
+            live_vw > 100.0 && live_vw < 1160.0 * crate::ui::theme::ui_scale().clamp(1.0, 1.35);
         let info_w = if is_overlay {
-            (live_vw - 64.0 - 44.0).clamp(260.0, 312.0)
+            (live_vw - (64.0 * panel_scale) - 44.0)
+                .clamp(260.0, (324.0 * panel_scale).min(live_vw - 44.0))
         } else {
-            300.0
+            (300.0 * panel_scale)
+                .round()
+                .min((live_vw * 0.34).max(260.0))
         };
         div()
             .id("info-panel")
@@ -3727,7 +3732,7 @@ pub fn render_person_card(
                         .gap(px(6.0))
                         .child(
                             div()
-                                .text_size(px(17.0))
+                                .text_size(fpx(17.0))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(pal.text)
                                 .child(display.clone()),
@@ -3760,7 +3765,7 @@ pub fn render_person_card(
                 .when(!bio.is_empty(), |el| {
                     el.child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .text_color(pal.text2)
                             .text_center()
                             .child(bio),
@@ -3782,7 +3787,7 @@ pub fn render_person_card(
                     div()
                         .id("pc-self-edit")
                         .flex_1()
-                        .h(px(36.0))
+                        .h(crate::ui::theme::spx(36.0))
                         .rounded(px(9.0))
                         .bg(pal.accent)
                         .text_color(pal.accent_ink)
@@ -3790,7 +3795,7 @@ pub fn render_person_card(
                         .items_center()
                         .justify_center()
                         .gap(px(6.0))
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .cursor_pointer()
                         .hover(move |s| s.bg(pal.accent2))
@@ -3809,7 +3814,7 @@ pub fn render_person_card(
                     div()
                         .id("pc-self-avatar-open")
                         .flex_1()
-                        .h(px(36.0))
+                        .h(crate::ui::theme::spx(36.0))
                         .rounded(px(9.0))
                         .bg(pal.surface2)
                         .border_1()
@@ -3819,7 +3824,7 @@ pub fn render_person_card(
                         .items_center()
                         .justify_center()
                         .gap(px(6.0))
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(FontWeight::MEDIUM)
                         .cursor_pointer()
                         .hover(move |s| s.bg(pal.surface3))
@@ -3983,7 +3988,7 @@ pub fn render_person_card(
             .gap(px(6.0))
             .child(
                 div()
-                    .text_size(px(12.0))
+                    .text_size(fpx(12.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(pal.text2)
                     .child(t(lang, "Thông tin cá nhân", "Personal info")),
@@ -3994,7 +3999,7 @@ pub fn render_person_card(
                 .flex()
                 .items_center()
                 .justify_between()
-                .text_size(px(12.5))
+                .text_size(fpx(12.5))
                 .child(div().text_color(pal.muted).child(k.to_string()))
                 .child(
                     div()
@@ -4042,7 +4047,7 @@ pub fn render_person_card(
                 .gap(px(8.0))
                 .child(
                     div()
-                        .text_size(px(12.0))
+                        .text_size(fpx(12.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.text2)
                         .child(t(lang, "Tài khoản & dữ liệu", "Account & data")),
@@ -4056,7 +4061,7 @@ pub fn render_person_card(
                             div()
                                 .id("pc-self-sync")
                                 .flex_1()
-                                .h(px(34.0))
+                                .h(crate::ui::theme::spx(34.0))
                                 .px(px(8.0))
                                 .rounded(px(9.0))
                                 .bg(hexa(0x0b7cff, if pal.is_dark { 0.14 } else { 0.08 }))
@@ -4066,7 +4071,7 @@ pub fn render_person_card(
                                 .items_center()
                                 .justify_center()
                                 .gap(px(5.0))
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pal.accent_fg)
                                 .cursor_pointer()
@@ -4094,7 +4099,7 @@ pub fn render_person_card(
                             div()
                                 .id("pc-self-storage")
                                 .flex_1()
-                                .h(px(34.0))
+                                .h(crate::ui::theme::spx(34.0))
                                 .px(px(8.0))
                                 .rounded(px(9.0))
                                 .bg(hexa(0x8b5cf6, if pal.is_dark { 0.14 } else { 0.08 }))
@@ -4104,7 +4109,7 @@ pub fn render_person_card(
                                 .items_center()
                                 .justify_center()
                                 .gap(px(5.0))
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pie_fg)
                                 .cursor_pointer()
@@ -4126,7 +4131,7 @@ pub fn render_person_card(
                             div()
                                 .id("pc-self-logout")
                                 .flex_1()
-                                .h(px(34.0))
+                                .h(crate::ui::theme::spx(34.0))
                                 .px(px(8.0))
                                 .rounded(px(9.0))
                                 .bg(hexa(0xf05d67, if pal.is_dark { 0.12 } else { 0.08 }))
@@ -4136,7 +4141,7 @@ pub fn render_person_card(
                                 .items_center()
                                 .justify_center()
                                 .gap(px(5.0))
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pal.danger)
                                 .cursor_pointer()
@@ -4218,7 +4223,7 @@ pub fn render_person_card(
                 .gap(px(6.0))
                 .child(
                     div()
-                        .text_size(px(12.0))
+                        .text_size(fpx(12.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.text2)
                         .child(format!(
@@ -4235,7 +4240,7 @@ pub fn render_person_card(
     if !is_self && !mutual_groups.is_empty() {
         let mut g_col = div().flex().flex_col().gap(px(5.0)).child(
             div()
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pal.text2)
                 .child(format!(
@@ -4268,7 +4273,7 @@ pub fn render_person_card(
                     .child(
                         div()
                             .flex_1()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .text_color(pal.text)
                             .truncate()
                             .child(grp.name.clone()),
@@ -4310,7 +4315,7 @@ pub fn render_person_card(
             div()
                 .id(id)
                 .w_full()
-                .h(px(36.0))
+                .h(crate::ui::theme::spx(36.0))
                 .px(px(10.0))
                 .rounded(px(8.0))
                 .flex()
@@ -4327,7 +4332,7 @@ pub fn render_person_card(
                     div()
                         .flex_1()
                         .min_w(px(0.0))
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(if danger || active {
                             FontWeight::MEDIUM
                         } else {
@@ -4662,7 +4667,7 @@ pub fn render_group_card(
                     .child(icon(IconKind::ChevronLeft, 15.0, pal.text2))
                     .child(
                         div()
-                            .text_size(px(14.5))
+                            .text_size(fpx(14.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .child(t(lang, "Quản lý nhóm", "Group settings")),
@@ -4704,7 +4709,7 @@ pub fn render_group_card(
                     .child(icon(IconKind::Info, 14.0, pal.accent_fg))
                     .child(
                         div()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(pal.accent_fg)
                             .child(t(
                                 lang,
@@ -4717,7 +4722,7 @@ pub fn render_group_card(
 
         list = list.child(
             div()
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pal.muted)
                 .child(t(
@@ -4775,7 +4780,7 @@ pub fn render_group_card(
                     .child(
                         div()
                             .flex_1()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .text_color(pal.text)
                             .child(t(lang, vi, en)),
                     )
@@ -4839,7 +4844,7 @@ pub fn render_group_card(
                     .child(
                         div()
                             .flex_1()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .text_color(pal.text)
                             .child(t(lang, vi, en)),
                     )
@@ -4913,7 +4918,7 @@ pub fn render_group_card(
                     .child(icon(IconKind::ChevronLeft, 15.0, pal.text2))
                     .child(
                         div()
-                            .text_size(px(14.5))
+                            .text_size(fpx(14.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .child(format!("{} ({total})", t(lang, "Thành viên", "Members"))),
@@ -4975,7 +4980,7 @@ pub fn render_group_card(
         if members.is_empty() {
             mlist = mlist.child(
                 div()
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .text_color(pal.muted)
                     .child(if total > 0 && group_matched {
                         t(
@@ -5001,7 +5006,7 @@ pub fn render_group_card(
                         .flex()
                         .items_center()
                         .gap(px(7.0))
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .text_color(pal.muted)
                         .child(icon(IconKind::Info, 13.0, pal.accent_fg))
                         .child(if lang.is_en() {
@@ -5061,7 +5066,7 @@ pub fn render_group_card(
                         div()
                             .flex_1()
                             .min_w(px(0.0))
-                            .text_size(px(13.0))
+                            .text_size(fpx(13.0))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.text)
                             .truncate()
@@ -5225,7 +5230,7 @@ pub fn render_group_card(
                     .child(av_box)
                     .child(
                         div()
-                            .text_size(px(16.5))
+                            .text_size(fpx(16.5))
                             .font_weight(FontWeight::BOLD)
                             .text_color(pal.text)
                             .text_center()
@@ -5234,7 +5239,7 @@ pub fn render_group_card(
                     .when(total > 0, |el| {
                         el.child(
                             div()
-                                .text_size(px(12.0))
+                                .text_size(fpx(12.0))
                                 .text_color(pal.muted)
                                 .child(format!("{total} {}", t(lang, "thành viên", "members"))),
                         )
@@ -5331,7 +5336,7 @@ pub fn render_group_card(
                     .justify_between()
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .child(format!("{} ({total})", t(lang, "Thành viên", "Members"))),
@@ -5342,7 +5347,7 @@ pub fn render_group_card(
                             .flex()
                             .items_center()
                             .gap(px(3.0))
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(pal.accent_fg)
                             .cursor_pointer()
                             .on_click(move |_, _, cx| {
@@ -5398,7 +5403,7 @@ pub fn render_group_card(
                     .gap(px(6.0))
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(fpx(12.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .child(t(lang, "Ảnh / Video", "Photos / Videos")),
@@ -5417,7 +5422,7 @@ pub fn render_group_card(
             div()
                 .id(id)
                 .w_full()
-                .h(px(36.0))
+                .h(crate::ui::theme::spx(36.0))
                 .px(px(10.0))
                 .rounded(px(8.0))
                 .flex()
@@ -5434,7 +5439,7 @@ pub fn render_group_card(
                     div()
                         .flex_1()
                         .min_w(px(0.0))
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(pal.danger)
                         .truncate()

@@ -28,7 +28,7 @@ use crate::ui::common::{
 };
 use crate::ui::icons::{IconKind, icon};
 use crate::ui::reaction::render_reaction_glyph_for_store;
-use crate::ui::theme::{Palette, hex, hexa, palette};
+use crate::ui::theme::{Palette, fpx, hex, hexa, palette, scale_f32, spx};
 
 pub const MENU_W: f64 = 244.0;
 pub const SUB_W: f64 = 268.0;
@@ -37,6 +37,26 @@ pub const EDGE: f64 = 8.0;
 pub const ITEM_H: f64 = 30.0;
 pub const SEP_H: f64 = 9.0;
 pub const PAD_H: f64 = 12.0;
+
+#[inline]
+fn ui_menu_w() -> f64 {
+    scale_f32(MENU_W as f32) as f64
+}
+
+#[inline]
+fn ui_sub_w() -> f64 {
+    scale_f32(SUB_W as f32) as f64
+}
+
+#[inline]
+fn ui_item_h() -> f64 {
+    scale_f32(ITEM_H as f32) as f64
+}
+
+#[inline]
+fn ui_menu_h(items: usize, seps: usize) -> f64 {
+    scale_f32(PAD_H as f32) as f64 + items as f64 * ui_item_h() + seps as f64 * scale_f32(SEP_H as f32) as f64
+}
 
 /// Chiều cao menu ước lượng theo số mục & số đường phân cách.
 pub fn menu_h(items: usize, seps: usize) -> f64 {
@@ -368,8 +388,8 @@ fn ctx_row(
     let mut row = div()
         .id(id)
         .w_full()
-        .h(px(30.0))
-        .px(px(10.0))
+        .h(spx(30.0))
+        .px(spx(10.0))
         .rounded(px(8.0))
         .bg(bg)
         .flex()
@@ -387,7 +407,7 @@ fn ctx_row(
             div()
                 .flex_1()
                 .min_w(px(0.0))
-                .text_size(px(12.5))
+                .text_size(fpx(12.5))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(fg)
                 .truncate()
@@ -611,12 +631,14 @@ pub fn render_message_menu(
 
     let items = menu_items(&ctx);
     let seps = usize::from(items.contains(&"delete"));
-    let est_h = menu_h(items.len(), seps);
-    let (mx, my) = clamp_popover_pos(raw_x + 4.0, raw_y + 4.0, MENU_W, est_h, vp);
+    let mw = ui_menu_w();
+    let sw = ui_sub_w();
+    let est_h = ui_menu_h(items.len(), seps);
+    let (mx, my) = clamp_popover_pos(raw_x + 4.0, raw_y + 4.0, mw, est_h, vp);
 
     let sub_list = more_items(&ctx);
     let sub_seps = usize::from(sub_list.contains(&"recall"));
-    let sub_h = menu_h(sub_list.len(), sub_seps);
+    let sub_h = ui_menu_h(sub_list.len(), sub_seps);
     let more_idx = items
         .iter()
         .position(|f| *f == "more")
@@ -624,15 +646,15 @@ pub fn render_message_menu(
     let (sub_x, sub_y, _) = clamp_submenu_pos(
         mx as f64,
         my as f64,
-        MENU_W,
+        mw,
         more_idx,
-        SUB_W,
+        sw,
         sub_h,
         vp.0,
         vp.1,
     );
 
-    let mut panel = ctx_panel(mx, my, MENU_W as f32, pal);
+    let mut panel = ctx_panel(mx, my, mw as f32, pal);
 
     for flag in &items {
         let st = store.clone();
@@ -1098,8 +1120,8 @@ pub fn render_thread_context_menu(
         )
     };
 
-    let mw = 248.0;
-    let est_h = if labels.is_empty() { 340.0 } else { 408.0 };
+    let mw = scale_f32(248.0) as f64;
+    let est_h = scale_f32(if labels.is_empty() { 340.0 } else { 408.0 }) as f64;
     let (mx, my) = clamp_popover_pos(raw_x + 2.0, raw_y + 2.0, mw, est_h, vp);
 
     let mute_row_idx = if labels.is_empty() { 3 } else { 5 };
@@ -1255,7 +1277,7 @@ pub fn render_thread_context_menu(
                     .child(div().size(px(8.0)).rounded_full().bg(dot_color).flex_shrink_0())
                     .child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(if on {
                                 FontWeight::SEMIBOLD
                             } else {
@@ -1274,7 +1296,7 @@ pub fn render_thread_context_menu(
                 .flex_col()
                 .child(
                     div()
-                        .text_size(px(11.0))
+                        .text_size(fpx(11.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.muted)
                         .child(t(lang, "Phân loại", "Labels")),
@@ -1553,7 +1575,7 @@ pub fn render_side_context_menu(
         )
     };
 
-    let mw = 240.0;
+    let mw = scale_f32(240.0) as f64;
     let (item_cnt, sep_cnt) = match &menu.target {
         SideCtxTarget::Poll { .. } => (3, 0),
         SideCtxTarget::Reminder { id, .. } => {
@@ -1571,7 +1593,7 @@ pub fn render_side_context_menu(
             }
         }
     };
-    let mh = menu_h(item_cnt, sep_cnt);
+    let mh = ui_menu_h(item_cnt, sep_cnt);
     let (mx, my) = clamp_popover_pos(menu.x + 2.0, menu.y + 2.0, mw, mh, vp);
     let mut panel = ctx_panel(mx, my, mw as f32, pal);
 
@@ -2209,7 +2231,7 @@ pub fn render_quick_react_bar(
                     .gap(px(1.0))
                     .child(
                         div()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text2)
                             .child(format!(
@@ -2220,7 +2242,7 @@ pub fn render_quick_react_bar(
                     )
                     .child(
                         div()
-                            .text_size(px(10.5))
+                            .text_size(fpx(10.5))
                             .text_color(pal.muted)
                             .child(t(
                                 lang,
@@ -2243,7 +2265,7 @@ pub fn render_quick_react_bar(
                             .bg(pal.surface2)
                             .border_1()
                             .border_color(pal.border)
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.text2)
                             .cursor_pointer()
                             .hover(move |s| s.bg(pal.surface3))
@@ -2287,7 +2309,7 @@ pub fn render_quick_react_bar(
                     .id(SharedString::from(format!("qr-ex-{row_i}-{col_i}")))
                     .relative()
                     .flex_1()
-                    .h(px(36.0))
+                    .h(spx(36.0))
                     .rounded(px(8.0))
                     .bg(if in_bar { pal.accent_soft } else { pal.surface2 })
                     .border_1()
@@ -2498,7 +2520,7 @@ pub fn render_reaction_detail(
                 .child(icon(IconKind::Smile, 26.0, pal.muted))
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .text_color(pal.muted)
                         .child(t(lang, "Chưa có cảm xúc", "No reactions yet")),
                 ),
@@ -2516,7 +2538,7 @@ pub fn render_reaction_detail(
                 .bg(if all_on { pal.accent_soft } else { pal.surface2 })
                 .border_1()
                 .border_color(if all_on { pal.accent } else { pal.border })
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(if all_on { pal.accent_fg } else { pal.text2 })
                 .cursor_pointer()
@@ -2556,7 +2578,7 @@ pub fn render_reaction_detail(
                     .child(render_react_glyph(store, &g.icon, 18.0, cx))
                     .child(
                         div()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(if on { pal.accent_fg } else { pal.text2 })
                             .child(g.count.to_string()),
@@ -2583,7 +2605,7 @@ pub fn render_reaction_detail(
                 if *cnt > 1 {
                     pill = pill.child(
                         div()
-                            .text_size(px(11.0))
+                            .text_size(fpx(11.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.muted)
                             .child(format!("×{cnt}")),
@@ -2638,7 +2660,7 @@ pub fn render_reaction_detail(
                             .child(render_avatar(store, p_avatar, p_name, 30.0, false, pal, cx))
                             .child(
                                 div()
-                                    .text_size(px(13.0))
+                                    .text_size(fpx(13.0))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pal.text)
                                     .truncate()
@@ -2653,8 +2675,8 @@ pub fn render_reaction_detail(
     }
 
     let card = div()
-        .w(px(460.0))
-        .max_w(px(460.0))
+        .w(spx(460.0))
+        .max_w_full()
         .rounded(px(14.0))
         .bg(pal.glass)
         .border_1()
@@ -2814,7 +2836,7 @@ pub fn render_message_detail(
                 .child(icon(kind, 14.0, pal.muted))
                 .child(
                     div()
-                        .text_size(px(12.5))
+                        .text_size(fpx(12.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.text2)
                         .child(title),
@@ -2824,7 +2846,7 @@ pub fn render_message_detail(
         if list.is_empty() {
             sec = sec.child(
                 div()
-                    .text_size(px(12.0))
+                    .text_size(fpx(12.0))
                     .text_color(pal.muted)
                     .child(empty_msg),
             );
@@ -2864,7 +2886,7 @@ pub fn render_message_detail(
                         .child(render_avatar(store, &u.avatar, &u.name, 24.0, false, pal, cx))
                         .child(
                             div()
-                                .text_size(px(12.5))
+                                .text_size(fpx(12.5))
                                 .text_color(pal.text)
                                 .max_w(px(140.0))
                                 .truncate()
@@ -2918,7 +2940,7 @@ pub fn render_message_detail(
                                 .flex_col()
                                 .child(
                                     div()
-                                        .text_size(px(13.0))
+                                        .text_size(fpx(13.0))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(pal.text)
                                         .truncate()
@@ -2926,7 +2948,7 @@ pub fn render_message_detail(
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(11.0))
+                                        .text_size(fpx(11.0))
                                         .text_color(pal.muted)
                                         .child(sent_at),
                                 ),
@@ -2937,7 +2959,7 @@ pub fn render_message_detail(
                                 .py(px(3.0))
                                 .rounded_full()
                                 .bg(badge_bg)
-                                .text_size(px(11.0))
+                                .text_size(fpx(11.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(badge_fg)
                                 .child(overall_label.to_string()),
@@ -2945,7 +2967,7 @@ pub fn render_message_detail(
                 )
                 .child(
                     div()
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .text_color(pal.text2)
                         .child(preview),
                 ),
@@ -2957,7 +2979,7 @@ pub fn render_message_detail(
                 .flex()
                 .items_center()
                 .gap(px(8.0))
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .text_color(pal.muted)
                 .child(icon(IconKind::Sync, 14.0, pal.accent_fg))
                 .child(t(lang, "Đang cập nhật trạng thái…", "Updating status…")),
@@ -2969,7 +2991,7 @@ pub fn render_message_detail(
                 .py(px(7.0))
                 .rounded(px(8.0))
                 .bg(hexa(0xf59e0b, 0.14))
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .text_color(pal.amber)
                 .child(t(
                     lang,
@@ -3027,7 +3049,7 @@ pub fn render_message_detail(
     } else if is_cloud {
         body = body.child(
             div()
-                .text_size(px(12.5))
+                .text_size(fpx(12.5))
                 .text_color(pal.muted)
                 .child(t(
                     lang,
@@ -3040,8 +3062,8 @@ pub fn render_message_detail(
     let st_bg = store.clone();
     let st_hd = store.clone();
     let card = div()
-        .w(px(460.0))
-        .max_w(px(460.0))
+        .w(spx(460.0))
+        .max_w_full()
         .rounded(px(14.0))
         .bg(pal.glass)
         .border_1()

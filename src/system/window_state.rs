@@ -89,6 +89,57 @@ pub fn default_quick_replies() -> Vec<String> {
 }
 
 /// Tuỳ chọn shell + Thiết lập Zalux — file `shell-settings.json`.
+pub const FONT_SCALE_MIN_PCT: u16 = 75;
+pub const FONT_SCALE_MAX_PCT: u16 = 250;
+pub const FONT_SCALE_STEP_PCT: u16 = 5;
+pub const FONT_SCALE_DEFAULT_PCT: u16 = 100;
+
+/// Chuyển chuỗi cấu hình `font_size` (`"100%"`, `"150"`, hoặc giá trị cũ `"sm"` | `"md"` | `"lg"`)
+/// thành phần trăm hợp lệ trong `FONT_SCALE_MIN_PCT..=FONT_SCALE_MAX_PCT`.
+pub fn parse_font_scale_pct(raw: &str) -> Option<u16> {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    match trimmed.as_str() {
+        "sm" | "small" => return Some(93),
+        "md" | "medium" => return Some(100),
+        "lg" | "large" => return Some(114),
+        _ => {}
+    }
+    let num_str = trimmed.strip_suffix('%').unwrap_or(&trimmed).trim();
+    if num_str.is_empty() {
+        return None;
+    }
+    let val: f32 = num_str.parse().ok()?;
+    if !val.is_finite() {
+        return None;
+    }
+    let rounded = val.round();
+    if rounded < FONT_SCALE_MIN_PCT as f32 || rounded > FONT_SCALE_MAX_PCT as f32 {
+        return None;
+    }
+    Some(rounded as u16)
+}
+
+/// Định dạng phần trăm scale thành chuỗi cấu hình chuẩn (vd. `"125%"`).
+#[inline]
+pub fn format_font_scale_pct(pct: u16) -> String {
+    format!("{}%", pct.clamp(FONT_SCALE_MIN_PCT, FONT_SCALE_MAX_PCT))
+}
+
+/// Tăng hoặc giảm % scale theo bội số của `FONT_SCALE_STEP_PCT`.
+#[inline]
+pub fn step_font_scale_pct(current: u16, forward: bool) -> u16 {
+    let cur = current.clamp(FONT_SCALE_MIN_PCT, FONT_SCALE_MAX_PCT);
+    let step = FONT_SCALE_STEP_PCT;
+    let next = if forward {
+        (cur / step) * step + step
+    } else if cur % step == 0 {
+        cur.saturating_sub(step)
+    } else {
+        (cur / step) * step
+    };
+    next.clamp(FONT_SCALE_MIN_PCT, FONT_SCALE_MAX_PCT)
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ShellSettings {
@@ -96,7 +147,8 @@ pub struct ShellSettings {
     pub theme: String,
     /// Ngôn ngữ hiển thị: `"vi"` | `"en"`.
     pub lang: String,
-    /// Cỡ chữ tin nhắn: `"sm"` | `"md"` | `"lg"`.
+    /// Tỉ lệ thu phóng cỡ chữ ứng dụng & tin nhắn theo % (`"75%"`..`"250%"`, mặc định `"100%"`).
+    /// Vẫn tương thích ngược giá trị cũ `"sm"` | `"md"` | `"lg"`.
     pub font_size: String,
     /// Nhấn Enter để gửi (`false` → Ctrl+Enter gửi, Enter xuống dòng).
     pub send_on_enter: bool,
@@ -112,6 +164,14 @@ pub struct ShellSettings {
     pub autostart: bool,
     /// Tự động kiểm tra bản cập nhật mới từ GitHub Releases ở nền.
     pub auto_check_updates: bool,
+    /// Tự động đồng bộ lịch sử tin nhắn từ điện thoại (Sync v2) khi mở ứng dụng.
+    pub auto_sync_on_startup: bool,
+    /// Khởi động thu nhỏ xuống khay hệ thống khi đã có phiên đăng nhập.
+    pub start_minimized: bool,
+    /// Ngưỡng giờ tối thiểu giữa 2 lần tự đồng bộ khi mở app (`0` = mỗi lần mở, hoặc `1 | 4 | 12 | 24`).
+    pub auto_sync_min_interval_hours: u32,
+    /// Thời điểm đồng bộ thành công gần nhất (Unix ms).
+    pub last_sync_ms: i64,
     /// Giới hạn render về 60Hz (`false` = mở khoá Full Hz theo màn hình).
     pub cap_60fps: bool,
     /// Phát âm thanh cho notification mới.
@@ -149,12 +209,38 @@ pub fn default_quick_react_bar() -> Vec<String> {
     ]
 }
 
+impl ShellSettings {
+    /// Phần trăm phóng chữ hiện tại trong `FONT_SCALE_MIN_PCT..=FONT_SCALE_MAX_PCT` (mặc định `100`).
+    #[inline]
+    pub fn font_scale_pct(&self) -> u16 {
+        parse_font_scale_pct(&self.font_size).unwrap_or(FONT_SCALE_DEFAULT_PCT)
+    }
+
+    /// Hệ số phóng chữ tương ứng (vd. `1.0`, `1.25`, `1.5`, `2.0`).
+    #[inline]
+    pub fn font_scale_factor(&self) -> f32 {
+        self.font_scale_pct() as f32 / 100.0
+    }
+}
+
+/// Quyết định có chạy tự đồng bộ khi mở app theo ngưỡng giờ tối thiểu hay không.
+pub fn should_auto_sync_on_startup(cfg: &ShellSettings, now_ms: i64) -> bool {
+    if !cfg.auto_sync_on_startup {
+        return false;
+    }
+    if cfg.auto_sync_min_interval_hours == 0 || cfg.last_sync_ms <= 0 {
+        return true;
+    }
+    let min_ms = (cfg.auto_sync_min_interval_hours as i64).saturating_mul(3_600_000);
+    now_ms.saturating_sub(cfg.last_sync_ms) >= min_ms
+}
+
 impl Default for ShellSettings {
     fn default() -> Self {
         Self {
             theme: "dark".into(),
             lang: "vi".into(),
-            font_size: "md".into(),
+            font_size: format_font_scale_pct(FONT_SCALE_DEFAULT_PCT),
             send_on_enter: true,
             notifications: true,
             notify_hide_preview: false,
@@ -162,6 +248,10 @@ impl Default for ShellSettings {
             minimize_to_tray: true,
             autostart: false,
             auto_check_updates: true,
+            auto_sync_on_startup: false,
+            start_minimized: false,
+            auto_sync_min_interval_hours: 0,
+            last_sync_ms: 0,
             cap_60fps: false,
             sound: true,
             noti_sound: String::new(),
@@ -203,6 +293,8 @@ impl ShellSettings {
                 | "minimize_to_tray"
                 | "autostart"
                 | "auto_check_updates"
+                | "auto_sync_on_startup"
+                | "start_minimized"
                 | "cap_60fps"
                 | "sound"
                 | "hide_typing"
@@ -218,6 +310,8 @@ impl ShellSettings {
                         "minimize_to_tray" => out.minimize_to_tray = b,
                         "autostart" => out.autostart = b,
                         "auto_check_updates" => out.auto_check_updates = b,
+                        "auto_sync_on_startup" => out.auto_sync_on_startup = b,
+                        "start_minimized" => out.start_minimized = b,
                         "cap_60fps" => out.cap_60fps = b,
                         "sound" => out.sound = b,
                         "hide_typing" => out.hide_typing = b,
@@ -242,8 +336,23 @@ impl ShellSettings {
                 }
                 "font_size" => {
                     if let Some(s) = v.as_str() {
-                        if matches!(s, "sm" | "md" | "lg") {
-                            out.font_size = s.to_string();
+                        if let Some(pct) = parse_font_scale_pct(s) {
+                            out.font_size = format_font_scale_pct(pct);
+                        }
+                    } else if let Some(n) = v.as_u64() {
+                        if let Ok(pct_u16) = u16::try_from(n) {
+                            if (FONT_SCALE_MIN_PCT..=FONT_SCALE_MAX_PCT).contains(&pct_u16) {
+                                out.font_size = format_font_scale_pct(pct_u16);
+                            }
+                        }
+                    } else if let Some(f) = v.as_f64() {
+                        if f.is_finite() {
+                            let rounded = f.round();
+                            if rounded >= FONT_SCALE_MIN_PCT as f64
+                                && rounded <= FONT_SCALE_MAX_PCT as f64
+                            {
+                                out.font_size = format_font_scale_pct(rounded as u16);
+                            }
                         }
                     }
                 }
@@ -261,6 +370,20 @@ impl ShellSettings {
                     if let Some(s) = v.as_str() {
                         let clean = s.trim().trim_end_matches(['/', '\\']).to_string();
                         out.download_dir = clean;
+                    }
+                }
+                "auto_sync_min_interval_hours" => {
+                    if let Some(n) = v.as_u64() {
+                        if matches!(n, 0 | 1 | 4 | 12 | 24) {
+                            out.auto_sync_min_interval_hours = n as u32;
+                        }
+                    }
+                }
+                "last_sync_ms" => {
+                    if let Some(n) = v.as_i64() {
+                        if n >= 0 {
+                            out.last_sync_ms = n;
+                        }
                     }
                 }
                 "quick_replies" => {
@@ -457,53 +580,53 @@ pub fn sync_autostart(enabled: bool) {
         .and_then(|p| p.to_str().map(str::to_string))
         .unwrap_or_else(|| "zalux-r".to_string());
     let content = format!(
-        "[Desktop Entry]\nType=Application\nName=Zalux\nComment=Zalo Desktop Client\nExec=\"{exe}\"\nTerminal=false\nCategories=Network;InstantMessaging;\nX-GNOME-Autostart-enabled=true\n"
+        "[Desktop Entry]\nType=Application\nName=Zalo\nComment=Zalo Desktop Client\nExec=\"{exe}\"\nTerminal=false\nCategories=Network;InstantMessaging;\nX-GNOME-Autostart-enabled=true\n"
     );
     if fs::create_dir_all(&dir).is_ok() {
         let _ = fs::write(&path, content);
     }
 }
 
-/// Kiểm tra khóa Registry user-scope `HKCU\...\Run\Zalux` có đang tồn tại không.
 #[cfg(target_os = "windows")]
-fn query_windows_autostart_enabled() -> Option<bool> {
+fn run_windows_reg(args: &[&str]) -> Option<bool> {
     use std::os::windows::process::CommandExt as _;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-    let status = std::process::Command::new("reg")
+    std::process::Command::new("reg")
         .creation_flags(CREATE_NO_WINDOW)
-        .args(["query", RUN_KEY, "/v", "Zalux"])
+        .args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status()
-        .ok()?;
-    Some(status.success())
+        .ok()
+        .map(|s| s.success())
+}
+
+/// Kiểm tra khóa Registry user-scope `HKCU\...\Run\Zalo` (hoặc legacy `Zalux`) có đang tồn tại không.
+#[cfg(target_os = "windows")]
+fn query_windows_autostart_enabled() -> Option<bool> {
+    const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    if run_windows_reg(&["query", RUN_KEY, "/v", "Zalo"])? {
+        return Some(true);
+    }
+    run_windows_reg(&["query", RUN_KEY, "/v", "Zalux"])
 }
 
 /// Đồng bộ tự khởi động trên Windows qua Registry user-scope (`HKCU\...\Run`, không cần UAC).
 #[cfg(target_os = "windows")]
 pub fn sync_autostart(enabled: bool) {
-    use std::os::windows::process::CommandExt as _;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-
-    let mut cmd = std::process::Command::new("reg");
-    cmd.creation_flags(CREATE_NO_WINDOW)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-
     if enabled {
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
         let quoted = format!("\"{}\"", exe.to_string_lossy());
-        cmd.args(["add", RUN_KEY, "/v", "Zalux", "/t", "REG_SZ", "/d", &quoted, "/f"]);
+        let _ = run_windows_reg(&["add", RUN_KEY, "/v", "Zalo", "/t", "REG_SZ", "/d", &quoted, "/f"]);
+        let _ = run_windows_reg(&["delete", RUN_KEY, "/v", "Zalux", "/f"]);
     } else {
-        cmd.args(["delete", RUN_KEY, "/v", "Zalux", "/f"]);
+        let _ = run_windows_reg(&["delete", RUN_KEY, "/v", "Zalo", "/f"]);
+        let _ = run_windows_reg(&["delete", RUN_KEY, "/v", "Zalux", "/f"]);
     }
-    let _ = cmd.status();
 }
 
 /// Đồng bộ tự khởi động trên macOS qua `~/Library/LaunchAgents/io.zalux.ZaluxR.plist`.
@@ -814,7 +937,7 @@ mod tests {
         let s = ShellSettings {
             theme: "light".into(),
             lang: "en".into(),
-            font_size: "lg".into(),
+            font_size: "125%".into(),
             send_on_enter: false,
             notifications: false,
             notify_hide_preview: true,
@@ -822,6 +945,10 @@ mod tests {
             minimize_to_tray: true,
             autostart: true,
             auto_check_updates: false,
+            auto_sync_on_startup: true,
+            start_minimized: true,
+            auto_sync_min_interval_hours: 4,
+            last_sync_ms: 1_700_000_000_000,
             cap_60fps: true,
             sound: false,
             noti_sound: "noti-pop.mp3".into(),
@@ -838,10 +965,10 @@ mod tests {
         let json = serde_json::to_string(&s).unwrap();
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         let obj = v.as_object().unwrap();
-        assert_eq!(obj.len(), 22);
+        assert_eq!(obj.len(), 26);
         assert_eq!(v["theme"], "light");
         assert_eq!(v["lang"], "en");
-        assert_eq!(v["font_size"], "lg");
+        assert_eq!(v["font_size"], "125%");
         assert_eq!(v["send_on_enter"], false);
         assert_eq!(v["notifications"], false);
         assert_eq!(v["notify_hide_preview"], true);
@@ -855,6 +982,10 @@ mod tests {
         assert_eq!(v["hide_typing"], true);
         assert_eq!(v["hide_seen"], true);
         assert_eq!(v["quick_reply_enabled"], true);
+        assert_eq!(v["auto_sync_on_startup"], true);
+        assert_eq!(v["start_minimized"], true);
+        assert_eq!(v["auto_sync_min_interval_hours"], 4);
+        assert_eq!(v["last_sync_ms"], 1_700_000_000_000i64);
         let back: ShellSettings = serde_json::from_str(&json).unwrap();
         assert_eq!(back, s);
     }
@@ -864,26 +995,95 @@ mod tests {
         let base = ShellSettings::default();
         let merged = base.merged_with_patch(&serde_json::json!({
             "theme": "light",
-            "font_size": "lg",
+            "font_size": "150%",
             "send_on_enter": false,
             "notify_hide_preview": true,
             "notify_when_focused": true,
             "cap_60fps": true,
+            "auto_sync_on_startup": true,
         }));
         assert_eq!(merged.theme, "light");
-        assert_eq!(merged.font_size, "lg");
+        assert_eq!(merged.font_size, "150%");
+        assert_eq!(merged.font_scale_pct(), 150);
         assert!(!merged.send_on_enter);
         assert!(merged.notify_hide_preview);
         assert!(merged.notify_when_focused);
         assert!(merged.cap_60fps);
+        assert!(merged.auto_sync_on_startup);
 
-        // Giá trị lạ bị từ chối, giữ nguyên bản cũ.
+        let non_bool = merged.merged_with_patch(&serde_json::json!({
+            "auto_sync_on_startup": "yes",
+        }));
+        assert!(non_bool.auto_sync_on_startup);
+
+        let legacy_json: ShellSettings = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+        assert!(!legacy_json.auto_sync_on_startup);
+        assert!(!legacy_json.start_minimized);
+        assert_eq!(legacy_json.auto_sync_min_interval_hours, 0);
+        assert_eq!(legacy_json.last_sync_ms, 0);
+
+        let patched = merged.merged_with_patch(&serde_json::json!({
+            "start_minimized": true,
+            "auto_sync_min_interval_hours": 12,
+            "last_sync_ms": 5_000,
+        }));
+        assert!(patched.start_minimized);
+        assert_eq!(patched.auto_sync_min_interval_hours, 12);
+        assert_eq!(patched.last_sync_ms, 5_000);
+
+        let invalid_interval = patched.merged_with_patch(&serde_json::json!({
+            "auto_sync_min_interval_hours": 7,
+            "last_sync_ms": -10,
+        }));
+        assert_eq!(invalid_interval.auto_sync_min_interval_hours, 12);
+        assert_eq!(invalid_interval.last_sync_ms, 5_000);
+
+        // Kiểm tra ngưỡng giờ tự đồng bộ lúc khởi động.
+        let mut cfg = ShellSettings::default();
+        assert!(!should_auto_sync_on_startup(&cfg, 10_000_000));
+        cfg.auto_sync_on_startup = true;
+        cfg.auto_sync_min_interval_hours = 0;
+        assert!(should_auto_sync_on_startup(&cfg, 10_000_000));
+        cfg.auto_sync_min_interval_hours = 4;
+        cfg.last_sync_ms = 0;
+        assert!(should_auto_sync_on_startup(&cfg, 10_000_000));
+        cfg.last_sync_ms = 1_000_000;
+        assert!(!should_auto_sync_on_startup(&cfg, 1_000_000 + 3_600_000 * 3));
+        assert!(should_auto_sync_on_startup(&cfg, 1_000_000 + 3_600_000 * 4));
+
+        // Giá trị legacy ("lg") vẫn được chấp nhận và chuẩn hoá về %.
+        let legacy = merged.merged_with_patch(&serde_json::json!({ "font_size": "lg" }));
+        assert_eq!(legacy.font_size, "114%");
+        assert_eq!(legacy.font_scale_pct(), 114);
+
+        // Giá trị số (175) cũng được chấp nhận.
+        let numeric = legacy.merged_with_patch(&serde_json::json!({ "font_size": 175 }));
+        assert_eq!(numeric.font_size, "175%");
+
+        // Giá trị lạ hoặc ngoài ngưỡng 75..=250 bị từ chối, giữ nguyên bản cũ.
         let rejected = merged.merged_with_patch(&serde_json::json!({
             "theme": "neon-rainbow",
             "font_size": "huge",
         }));
         assert_eq!(rejected.theme, "light");
-        assert_eq!(rejected.font_size, "lg");
+        assert_eq!(rejected.font_size, "150%");
+
+        let out_of_range = rejected.merged_with_patch(&serde_json::json!({
+            "font_size": "999%",
+        }));
+        assert_eq!(out_of_range.font_size, "150%");
+
+        let too_small = out_of_range.merged_with_patch(&serde_json::json!({
+            "font_size": 25,
+        }));
+        assert_eq!(too_small.font_size, "150%");
+
+        assert_eq!(step_font_scale_pct(100, true), 105);
+        assert_eq!(step_font_scale_pct(100, false), 95);
+        assert_eq!(step_font_scale_pct(114, true), 115);
+        assert_eq!(step_font_scale_pct(114, false), 110);
+        assert_eq!(step_font_scale_pct(FONT_SCALE_MAX_PCT, true), FONT_SCALE_MAX_PCT);
+        assert_eq!(step_font_scale_pct(FONT_SCALE_MIN_PCT, false), FONT_SCALE_MIN_PCT);
     }
 
     #[test]

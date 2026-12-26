@@ -172,13 +172,49 @@ pub fn boot_session(store: Entity<AppStore>, cx: &mut App) {
             let maint_gen = api::current_session_gen();
             // Tầng 1 tức thì (< 10ms) từ SQLite cục bộ.
             chat_actions::hydrate_threads_local_instant_async(store.clone(), cx).await;
-            cx.update(|cx| {
-                if store.read(cx).logged_in {
+            let auto_sync_startup = cx.update(|cx| {
+                let (logged_in_now, should_sync, uid_for_sync) = {
+                    let s = store.read(cx);
+                    (
+                        s.logged_in,
+                        system::window_state::should_auto_sync_on_startup(
+                            &s.shell_settings,
+                            now_ms(),
+                        ),
+                        s.my_uid.clone(),
+                    )
+                };
+                if logged_in_now {
                     load_emoji(store.clone(), cx);
                     load_me(store.clone(), cx);
                     chat_actions::load_threads(store.clone(), cx);
                 }
+                (logged_in_now, should_sync, uid_for_sync)
             });
+            if auto_sync_startup.0
+                && auto_sync_startup.1
+                && !crate::selftest::is_headless_self_test()
+            {
+                let uid_for_sync = auto_sync_startup.2;
+                let store_sync = store.clone();
+                cx.spawn(async move |cx: &mut AsyncApp| {
+                    if let Ok(Ok(true)) =
+                        spawn_bg(async move { api::run_startup_sync(uid_for_sync).await }).await
+                    {
+                        store_sync.update(cx, |s, cx| {
+                            if s.logged_in && s.session_gen == maint_gen {
+                                let msg = i18n::t(
+                                    s.lang(),
+                                    "Đang tự động đồng bộ tin nhắn từ điện thoại…",
+                                    "Auto-syncing messages from your phone…",
+                                );
+                                s.show_toast(msg, false, cx);
+                            }
+                        });
+                    }
+                })
+                .detach();
+            }
             // Bảo trì lưu trữ & tối ưu DB âm thầm 1 lần sau khi UI đã khởi động xong (3s).
             spawn_bg(async move {
                 tokio::time::sleep(Duration::from_secs(3)).await;
@@ -194,6 +230,7 @@ pub fn boot_session(store: Entity<AppStore>, cx: &mut App) {
                 }
                 s.logged_in = false;
                 cx.emit(AppEvent::LoggedInChanged(false));
+                cx.emit(AppEvent::FocusMainWindow);
                 cx.notify();
                 true
             });
@@ -1176,16 +1213,26 @@ fn handle_sync_progress(store: &Entity<AppStore>, payload: Value, cx: &mut App) 
     let prog = SyncProgress::from_value(&payload);
     let chunk_done = payload.get("chunk_done").and_then(|x| x.as_u64());
     let summary = sync_summary(&payload);
-    store.update(cx, |s, cx| {
+    let is_final = prog.done && !prog.running;
+    let was_done = store.update(cx, |s, cx| {
+        let prev = s.sync_progress.done && !s.sync_progress.running;
         s.sync_msg = summary;
         s.sync_progress = prog.clone();
         cx.notify();
+        prev
     });
-
+    if !was_done && is_final && prog.error.is_none() {
+        let updated = system::SystemManager::update_shell_settings(serde_json::json!({
+            "last_sync_ms": now_ms(),
+        }));
+        store.update(cx, |s, cx| {
+            s.shell_settings = updated;
+            cx.notify();
+        });
+    }
     if prog.done {
         reset_last_sync_reload();
     }
-    let is_final = prog.done && !prog.running;
     let should_refresh = if is_final {
         true
     } else if prog.running {

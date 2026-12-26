@@ -30,7 +30,7 @@ use crate::ui::common::{
     render_group_avatar,
 };
 use crate::ui::icons::{IconKind, icon};
-use crate::ui::theme::{Palette, hex, hexa, palette};
+use crate::ui::theme::{Palette, hex, hexa, palette, fpx};
 
 // ---------------------------------------------------------------------------
 // Sidebar Danh bạ (tuỳ chọn cho cột sidebar trái khi rail_tab == 1)
@@ -94,7 +94,7 @@ pub fn render_contacts_sidebar(
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(13.5))
+                    .text_size(fpx(13.5))
                     .font_weight(if active {
                         FontWeight::SEMIBOLD
                     } else {
@@ -143,14 +143,14 @@ pub fn render_contacts_sidebar(
                                 .min_w_0()
                                 .child(
                                     div()
-                                        .text_size(px(15.0))
+                                        .text_size(fpx(15.0))
                                         .font_weight(FontWeight::BOLD)
                                         .text_color(pal.text)
                                         .child(t(lang, "Danh bạ", "Contacts")),
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(11.5))
+                                        .text_size(fpx(11.5))
                                         .text_color(pal.muted)
                                         .child(format!(
                                             "{friends_count} {} · {groups_count} {}",
@@ -225,7 +225,7 @@ pub fn render_contacts_sidebar(
                         .rounded(px(10.0))
                         .bg(pal.accent)
                         .text_color(pal.accent_ink)
-                        .text_size(px(13.0))
+                        .text_size(fpx(13.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .cursor_pointer()
                         .hover(move |s| s.bg(pal.accent2))
@@ -501,8 +501,8 @@ impl ContactsPaneView {
                         .child(
                             div()
                                 .id("contacts-top-manage-friends")
-                                .h(px(32.0))
-                                .px(px(11.0))
+                                .h(crate::ui::theme::spx(32.0))
+                                .px(crate::ui::theme::spx(11.0))
                                 .rounded(px(9.0))
                                 .bg(pal.accent_soft)
                                 .border_1()
@@ -511,7 +511,7 @@ impl ContactsPaneView {
                                 .items_center()
                                 .gap(px(6.0))
                                 .cursor_pointer()
-                                .text_size(px(12.5))
+                                .text_size(fpx(12.5))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.accent_fg)
                                 .hover(move |s| s.bg(pal.surface3))
@@ -556,8 +556,8 @@ impl ContactsPaneView {
                         .child(
                             div()
                                 .id("contacts-top-manage-groups")
-                                .h(px(32.0))
-                                .px(px(11.0))
+                                .h(crate::ui::theme::spx(32.0))
+                                .px(crate::ui::theme::spx(11.0))
                                 .rounded(px(9.0))
                                 .bg(pal.accent_soft)
                                 .border_1()
@@ -566,7 +566,7 @@ impl ContactsPaneView {
                                 .items_center()
                                 .gap(px(6.0))
                                 .cursor_pointer()
-                                .text_size(px(12.5))
+                                .text_size(fpx(12.5))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.accent_fg)
                                 .hover(move |s| s.bg(pal.surface3))
@@ -617,7 +617,7 @@ impl ContactsPaneView {
         };
 
         div()
-            .h(px(58.0))
+            .h(crate::ui::theme::spx(58.0))
             .flex_shrink_0()
             .flex()
             .items_center()
@@ -641,7 +641,7 @@ impl ContactsPaneView {
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_size(px(15.0))
+                                    .text_size(fpx(15.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(pal.text)
                                     .truncate()
@@ -649,7 +649,7 @@ impl ContactsPaneView {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.5))
+                                    .text_size(fpx(11.5))
                                     .text_color(pal.muted)
                                     .truncate()
                                     .child(hdr_sub),
@@ -737,7 +737,7 @@ impl ContactsPaneView {
                 .border_1()
                 .border_color(if active { pal.accent } else { pal.border })
                 .text_color(if active { pal.accent_fg } else { pal.text2 })
-                .text_size(px(12.5))
+                .text_size(fpx(12.5))
                 .font_weight(if active {
                     FontWeight::SEMIBOLD
                 } else {
@@ -836,7 +836,7 @@ impl ContactsPaneView {
                         .px(px(22.0))
                         .pt(px(12.0))
                         .pb(px(4.0))
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .font_weight(FontWeight::BOLD)
                         .text_color(pal.accent_fg)
                         .child(letter.clone())
@@ -916,7 +916,7 @@ impl ContactsPaneView {
                                             .gap(px(2.0))
                                             .child(
                                                 div()
-                                                    .text_size(px(13.5))
+                                                    .text_size(fpx(13.5))
                                                     .font_weight(FontWeight::SEMIBOLD)
                                                     .text_color(pal.text)
                                                     .truncate()
@@ -924,7 +924,7 @@ impl ContactsPaneView {
                                             )
                                             .child(
                                                 div()
-                                                    .text_size(px(11.5))
+                                                    .text_size(fpx(11.5))
                                                     .text_color(sub_color)
                                                     .truncate()
                                                     .child(sub),
@@ -1095,7 +1095,7 @@ impl ContactsPaneView {
             )
             .child(
                 div()
-                    .text_size(px(12.0))
+                    .text_size(fpx(12.0))
                     .text_color(pal.muted)
                     .child(format!(
                         "{} {}",
@@ -1170,7 +1170,7 @@ impl ContactsPaneView {
                                     .gap(px(2.0))
                                     .child(
                                         div()
-                                            .text_size(px(13.5))
+                                            .text_size(fpx(13.5))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(pal.text)
                                             .truncate()
@@ -1178,7 +1178,7 @@ impl ContactsPaneView {
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(11.5))
+                                            .text_size(fpx(11.5))
                                             .text_color(pal.muted)
                                             .truncate()
                                             .child(sub),
@@ -1276,7 +1276,7 @@ impl ContactsPaneView {
                     .child(icon(IconKind::Search, 16.0, pal.accent_fg))
                     .child(
                         div()
-                            .text_size(px(14.0))
+                            .text_size(fpx(14.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text)
                             .child(t(
@@ -1304,7 +1304,7 @@ impl ContactsPaneView {
                             .rounded(px(9.0))
                             .bg(pal.accent)
                             .text_color(pal.accent_ink)
-                            .text_size(px(13.0))
+                            .text_size(fpx(13.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .cursor_pointer()
                             .hover(move |s| s.bg(pal.accent2))
@@ -1328,7 +1328,7 @@ impl ContactsPaneView {
                     .bg(hexa(0xf05d67, 0.14))
                     .border_1()
                     .border_color(hexa(0xf05d67, 0.35))
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .text_color(pal.danger)
                     .child(err),
             );
@@ -1377,7 +1377,7 @@ impl ContactsPaneView {
                                 .gap(px(2.0))
                                 .child(
                                     div()
-                                        .text_size(px(15.0))
+                                        .text_size(fpx(15.0))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(pal.text)
                                         .truncate()
@@ -1385,7 +1385,7 @@ impl ContactsPaneView {
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(12.0))
+                                        .text_size(fpx(12.0))
                                         .text_color(pal.muted)
                                         .truncate()
                                         .child(meta_line),
@@ -1512,7 +1512,7 @@ impl ContactsPaneView {
                 .flex()
                 .items_center()
                 .gap(px(9.0))
-                .text_size(px(12.5))
+                .text_size(fpx(12.5))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(fg)
                 .cursor_pointer()
@@ -1689,7 +1689,7 @@ impl ContactsPaneView {
                 .bg(if highlight { pal.accent_soft } else { pal.surface2 })
                 .border_1()
                 .border_color(if highlight { pal.accent } else { pal.border })
-                .text_size(px(11.5))
+                .text_size(fpx(11.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(if highlight { pal.accent_fg } else { pal.text2 })
                 .whitespace_nowrap()
@@ -1721,7 +1721,7 @@ impl ContactsPaneView {
                 .items_center()
                 .justify_center()
                 .gap(px(5.0))
-                .text_size(px(12.0))
+                .text_size(fpx(12.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(fg)
                 .whitespace_nowrap()
@@ -1791,7 +1791,7 @@ impl ContactsPaneView {
                     .bg(pal.surface)
                     .border_1()
                     .border_color(pal.line_soft)
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .text_color(pal.muted)
                     .child(if loading {
                         t(
@@ -1863,7 +1863,7 @@ impl ContactsPaneView {
                                     .gap(px(2.0))
                                     .child(
                                         div()
-                                            .text_size(px(13.5))
+                                            .text_size(fpx(13.5))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(pal.text)
                                             .truncate()
@@ -1872,7 +1872,7 @@ impl ContactsPaneView {
                                     .when(!when.is_empty(), |el| {
                                         el.child(
                                             div()
-                                                .text_size(px(11.5))
+                                                .text_size(fpx(11.5))
                                                 .text_color(pal.muted)
                                                 .child(when),
                                         )
@@ -1888,7 +1888,7 @@ impl ContactsPaneView {
                             .bg(pal.surface2)
                             .border_1()
                             .border_color(pal.line_soft)
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(pal.text2)
                             .child(r.msg.clone()),
                     );
@@ -1956,7 +1956,7 @@ impl ContactsPaneView {
                     .bg(pal.surface)
                     .border_1()
                     .border_color(pal.line_soft)
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .text_color(pal.muted)
                     .child(t(
                         lang,
@@ -2022,7 +2022,7 @@ impl ContactsPaneView {
                                     .gap(px(2.0))
                                     .child(
                                         div()
-                                            .text_size(px(13.5))
+                                            .text_size(fpx(13.5))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(pal.text)
                                             .truncate()
@@ -2030,7 +2030,7 @@ impl ContactsPaneView {
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(11.5))
+                                            .text_size(fpx(11.5))
                                             .text_color(pal.muted)
                                             .child(sub),
                                     ),
@@ -2045,7 +2045,7 @@ impl ContactsPaneView {
                             .bg(pal.surface2)
                             .border_1()
                             .border_color(pal.line_soft)
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(pal.text2)
                             .child(r.msg.clone()),
                     );
@@ -2099,7 +2099,7 @@ impl ContactsPaneView {
                         ))
                         .child(
                             div()
-                                .text_size(px(11.5))
+                                .text_size(fpx(11.5))
                                 .text_color(pal.muted)
                                 .child(format!(
                                     "{} {shown_sg}/{total_sg}",
@@ -2166,7 +2166,7 @@ impl ContactsPaneView {
                                         .gap(px(2.0))
                                         .child(
                                             div()
-                                                .text_size(px(13.5))
+                                                .text_size(fpx(13.5))
                                                 .font_weight(FontWeight::SEMIBOLD)
                                                 .text_color(pal.text)
                                                 .truncate()
@@ -2174,7 +2174,7 @@ impl ContactsPaneView {
                                         )
                                         .child(
                                             div()
-                                                .text_size(px(11.5))
+                                                .text_size(fpx(11.5))
                                                 .text_color(pal.muted)
                                                 .child(t(lang, "Gợi ý kết bạn", "Friend suggestion")),
                                         ),
@@ -2224,7 +2224,7 @@ impl ContactsPaneView {
                                 .flex()
                                 .items_center()
                                 .gap(px(6.0))
-                                .text_size(px(12.5))
+                                .text_size(fpx(12.5))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(pal.accent_fg)
                                 .cursor_pointer()
@@ -2251,7 +2251,7 @@ impl ContactsPaneView {
                                     .bg(pal.surface2)
                                     .border_1()
                                     .border_color(pal.border)
-                                    .text_size(px(12.0))
+                                    .text_size(fpx(12.0))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(pal.text2)
                                     .cursor_pointer()
@@ -2470,7 +2470,7 @@ impl Render for CreateGroupModalView {
                 div()
                     .py(px(20.0))
                     .text_center()
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .text_color(pal.muted)
                     .child(t(
                         lang,
@@ -2512,7 +2512,7 @@ impl Render for CreateGroupModalView {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .text_size(px(13.5))
+                                .text_size(fpx(13.5))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pal.text)
                                 .truncate()
@@ -2524,8 +2524,8 @@ impl Render for CreateGroupModalView {
 
         let can_submit = count >= 2;
         let dialog = div()
-            .w(px(460.0))
-            .max_w(px(480.0))
+            .w(crate::ui::theme::spx(460.0))
+            .max_w_full()
             .rounded(px(14.0))
             .bg(pal.glass)
             .border_1()
@@ -2566,7 +2566,7 @@ impl Render for CreateGroupModalView {
                     .gap(px(10.0))
                     .child(
                         div()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(pal.muted)
                             .child(format!(
                                 "{} {count} {}",
@@ -2608,7 +2608,7 @@ impl Render for CreateGroupModalView {
                                     } else {
                                         pal.muted
                                     })
-                                    .text_size(px(13.0))
+                                    .text_size(fpx(13.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .when(can_submit, |el| {
                                         el.cursor_pointer()
@@ -2766,7 +2766,7 @@ impl Render for InviteMembersModalView {
                 div()
                     .py(px(20.0))
                     .text_center()
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .text_color(pal.muted)
                     .child(t(
                         lang,
@@ -2808,7 +2808,7 @@ impl Render for InviteMembersModalView {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .text_size(px(13.5))
+                                .text_size(fpx(13.5))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(pal.text)
                                 .truncate()
@@ -2820,8 +2820,8 @@ impl Render for InviteMembersModalView {
 
         let can_submit = count > 0 && !active_gid.is_empty();
         let dialog = div()
-            .w(px(460.0))
-            .max_w(px(480.0))
+            .w(crate::ui::theme::spx(460.0))
+            .max_w_full()
             .rounded(px(14.0))
             .bg(pal.glass)
             .border_1()
@@ -2861,7 +2861,7 @@ impl Render for InviteMembersModalView {
                     .gap(px(10.0))
                     .child(
                         div()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .text_color(pal.muted)
                             .child(format!(
                                 "{} {count} {}",
@@ -2903,7 +2903,7 @@ impl Render for InviteMembersModalView {
                                     } else {
                                         pal.muted
                                     })
-                                    .text_size(px(13.0))
+                                    .text_size(fpx(13.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .when(can_submit, |el| {
                                         let gid = active_gid.clone();
@@ -2945,7 +2945,7 @@ impl Render for InviteMembersModalView {
 
 fn section_title(text: String, pal: Palette) -> AnyElement {
     div()
-        .text_size(px(13.5))
+        .text_size(fpx(13.5))
         .font_weight(FontWeight::BOLD)
         .text_color(pal.text)
         .child(text)
@@ -2961,7 +2961,7 @@ fn empty_notice(text: &'static str, pal: Palette) -> AnyElement {
         .p(px(32.0))
         .child(
             div()
-                .text_size(px(13.5))
+                .text_size(fpx(13.5))
                 .text_color(pal.muted)
                 .child(text),
         )

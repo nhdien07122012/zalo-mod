@@ -408,7 +408,7 @@ fn show(req: &NotificationRequest) {
 
     let open_lbl = crate::i18n::tr("Mở hội thoại", "Open chat");
     let mut n = Notification::new();
-    n.appname("Zalux")
+    n.appname("Zalo")
         .summary(&req.title)
         .body(&req.body)
         .hint(Hint::Category("im.received".to_string()))
@@ -436,10 +436,22 @@ fn show(req: &NotificationRequest) {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "windows")]
+fn show(req: &NotificationRequest) {
+    if super::tray::show_balloon_notification(&req.title, &req.body, Some(req.thread_id.clone())) {
+        return;
+    }
+    let _ = notify_rust::Notification::new()
+        .appname("Zalo")
+        .summary(&req.title)
+        .body(&req.body)
+        .show();
+}
+
+#[cfg(all(not(target_os = "linux"), not(target_os = "windows")))]
 fn show(req: &NotificationRequest) {
     let _ = notify_rust::Notification::new()
-        .appname("Zalux")
+        .appname("Zalo")
         .summary(&req.title)
         .body(&req.body)
         .show();
@@ -493,7 +505,7 @@ pub fn notify_incoming_call(call_id: String, caller: String, video: bool, is_gro
             let accept_lbl = crate::i18n::t(lang, "Nghe máy", "Answer");
             let decline_lbl = crate::i18n::t(lang, "Từ chối", "Decline");
             let mut n = Notification::new();
-            n.appname("Zalux")
+            n.appname("Zalo")
                 .summary(&title)
                 .body(body)
                 .id(INCOMING_CALL_NOTIF_ID)
@@ -545,8 +557,12 @@ pub fn notify_incoming_call(call_id: String, caller: String, video: bool, is_gro
                 "Mở cửa sổ cuộc gọi nổi để nghe máy hoặc từ chối.",
                 "Open the floating call window to answer or decline.",
             );
+            #[cfg(target_os = "windows")]
+            if super::tray::show_balloon_notification(&title, body, None) {
+                return;
+            }
             let _ = notify_rust::Notification::new()
-                .appname("Zalux")
+                .appname("Zalo")
                 .summary(&title)
                 .body(body)
                 .show();
@@ -562,7 +578,7 @@ pub fn close_incoming_call_notification() {
             use notify_rust::{Notification, Timeout};
             // Gửi replace nhanh với timeout 1ms để đóng sạch banner Critical trên mọi DE.
             let _ = Notification::new()
-                .appname("Zalux")
+                .appname("Zalo")
                 .id(INCOMING_CALL_NOTIF_ID)
                 .summary("")
                 .body("")

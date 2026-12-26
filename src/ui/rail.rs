@@ -21,7 +21,7 @@ use crate::app::{AppEvent, AppStore, chat_actions, social_actions};
 use crate::i18n::{Lang, t};
 use crate::ui::common::{count_badge, render_avatar};
 use crate::ui::icons::{IconKind, icon};
-use crate::ui::theme::{Palette, hex, hexa, palette};
+use crate::ui::theme::{Palette, fpx, hex, hexa, palette, spx, ui_scale};
 
 /// 4 tab thanh điều hướng trái: Tin nhắn · Bạn bè · Thông báo · Thùng rác.
 #[allow(dead_code)]
@@ -141,7 +141,7 @@ fn rail_nav_btn(
     let mut btn = div()
         .id(id)
         .relative()
-        .size(px(42.0))
+        .size(spx(42.0))
         .rounded(px(radius_px))
         .bg(bg)
         .border_1()
@@ -173,10 +173,10 @@ fn rail_nav_btn(
                     .right(px(2.0))
                     .child(
                         count_badge(label, badge_bg, badge_fg, false)
-                            .h(px(15.0))
-                            .min_w(px(15.0))
-                            .text_size(px(9.0))
-                            .line_height(px(9.0)),
+                            .h(spx(15.0))
+                            .min_w(spx(15.0))
+                            .text_size(fpx(9.0))
+                            .line_height(fpx(9.0)),
                     ),
             );
         } else {
@@ -250,7 +250,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
     };
 
     let display_name = if me_name.trim().is_empty() {
-        "Zalux".to_string()
+        "Zalo".to_string()
     } else {
         me_name.clone()
     };
@@ -527,7 +527,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
     let mut btn_settings = div()
         .id("rail-btn-settings")
         .relative()
-        .size(px(42.0))
+        .size(spx(42.0))
         .rounded(px(11.0))
         .bg(set_bg)
         .border_1()
@@ -579,7 +579,7 @@ pub fn render_rail(store: &Entity<AppStore>, _window: &mut Window, cx: &mut App)
 
     div()
         .id("main-rail")
-        .w(px(64.0))
+        .w(px((64.0 * ui_scale().clamp(0.85, 1.75)).round()))
         .h_full()
         .flex_shrink_0()
         .bg(pal.rail)

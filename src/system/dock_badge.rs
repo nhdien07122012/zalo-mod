@@ -38,6 +38,7 @@
 //! Không cài method `Query` (protocol gốc khuyến nghị nhưng Dash-to-Dock lẫn
 //! hầu hết trình quản lý dock hiện đại đều chỉ lắng nghe tín hiệu `Update`).
 
+#[cfg(target_os = "linux")]
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -128,7 +129,90 @@ fn publisher_loop() {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "windows")]
+fn publisher_loop() {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        DestroyIcon, EnumWindows, GW_OWNER, GetWindow, GetWindowThreadProcessId, HICON, ICON_BIG,
+        ICON_SMALL, IsWindowVisible, SendMessageW, WM_SETICON,
+    };
+
+    use crate::system::tray;
+
+    struct FindMainCtx {
+        pid: u32,
+        found: HWND,
+    }
+
+    unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> i32 {
+        let ctx = &mut *(lparam as *mut FindMainCtx);
+        let mut win_pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut win_pid);
+        if win_pid == ctx.pid
+            && IsWindowVisible(hwnd) != 0
+            && GetWindow(hwnd, GW_OWNER).is_null()
+        {
+            ctx.found = hwnd;
+            return 0;
+        }
+        1
+    }
+
+    unsafe fn find_main_hwnd() -> HWND {
+        let mut ctx = FindMainCtx {
+            pid: GetCurrentProcessId(),
+            found: std::ptr::null_mut(),
+        };
+        EnumWindows(Some(enum_proc), &mut ctx as *mut FindMainCtx as LPARAM);
+        ctx.found
+    }
+
+    let mut last_applied: Option<(usize, i64)> = None;
+    let mut big_icon: HICON = std::ptr::null_mut();
+    let mut small_icon: HICON = std::ptr::null_mut();
+
+    loop {
+        if crate::system::is_quitting() {
+            break;
+        }
+        let count = tray::unread_total();
+        let hwnd = unsafe { find_main_hwnd() };
+        if !hwnd.is_null() && last_applied != Some((hwnd as usize, count)) {
+            unsafe {
+                let new_big = tray::create_hicon_for_size(32, count);
+                if !new_big.is_null() {
+                    SendMessageW(hwnd, WM_SETICON, ICON_BIG as WPARAM, new_big as LPARAM);
+                    if !big_icon.is_null() {
+                        DestroyIcon(big_icon);
+                    }
+                    big_icon = new_big;
+                }
+                let new_small = tray::create_hicon_for_size(16, count);
+                if !new_small.is_null() {
+                    SendMessageW(hwnd, WM_SETICON, ICON_SMALL as WPARAM, new_small as LPARAM);
+                    if !small_icon.is_null() {
+                        DestroyIcon(small_icon);
+                    }
+                    small_icon = new_small;
+                }
+            }
+            last_applied = Some((hwnd as usize, count));
+        }
+        std::thread::sleep(POLL);
+    }
+
+    unsafe {
+        if !big_icon.is_null() {
+            DestroyIcon(big_icon);
+        }
+        if !small_icon.is_null() {
+            DestroyIcon(small_icon);
+        }
+    }
+}
+
+#[cfg(all(not(target_os = "linux"), not(target_os = "windows")))]
 fn publisher_loop() {}
 
 /// Watcher resync: nghe dock bật lại (`com.canonical.Unity` có owner mới) và

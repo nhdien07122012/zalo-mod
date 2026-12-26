@@ -26,6 +26,38 @@ pub fn is_quitting() -> bool {
     QUITTING.load(std::sync::atomic::Ordering::SeqCst)
 }
 
+/// Đảm bảo chỉ chạy một tiến trình ứng dụng trên Windows (`CreateMutexW`); nếu đã có bản chạy
+/// sẵn sẽ gửi tín hiệu đánh thức cửa sổ cũ lên trước và trả về `false`.
+pub fn ensure_single_instance() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+        use windows_sys::Win32::System::Threading::CreateMutexW;
+
+        static INSTANCE_MUTEX: AtomicUsize = AtomicUsize::new(0);
+        let name: Vec<u16> = "Local\\ZaloModSingleInstanceMutex"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        unsafe {
+            let handle = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+            if !handle.is_null() {
+                if GetLastError() == ERROR_ALREADY_EXISTS {
+                    tray::wake_existing_instance();
+                    return false;
+                }
+                INSTANCE_MUTEX.store(handle as usize, Ordering::SeqCst);
+            }
+        }
+        true
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        true
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Gate "mở modal" lúc khởi động
 // ---------------------------------------------------------------------------

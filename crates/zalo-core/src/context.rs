@@ -58,6 +58,38 @@ pub fn create_context(api_type: Option<i32>, api_version: Option<i32>) -> Contex
     }
 }
 
+fn resolve_device_name<'a>(candidates: &[Option<&'a str>]) -> String {
+    for candidate in candidates.iter().flatten() {
+        let trimmed = candidate.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    if cfg!(target_os = "windows") {
+        "Zalo Windows".to_string()
+    } else if cfg!(target_os = "macos") {
+        "Zalo macOS".to_string()
+    } else {
+        "Zalo Desktop".to_string()
+    }
+}
+
+/// Lấy tên máy tính đa nền tảng (`COMPUTERNAME` trên Windows, `/etc/hostname` trên Linux, `HOSTNAME` trên macOS).
+pub fn device_name() -> String {
+    let env_computer = std::env::var("COMPUTERNAME").ok();
+    let etc_host = std::fs::read_to_string("/etc/hostname").ok();
+    let env_host = std::env::var("HOSTNAME").ok();
+    let env_username = std::env::var("USERNAME").ok();
+    let env_user = std::env::var("USER").ok();
+    resolve_device_name(&[
+        env_computer.as_deref(),
+        etc_host.as_deref(),
+        env_host.as_deref(),
+        env_username.as_deref(),
+        env_user.as_deref(),
+    ])
+}
+
 /// Ngữ cảnh kết nối desktop (`type = 23`, `ver = 690`); `computer_name` lấy theo hostname máy.
 pub fn create_pc_context(computer_name: Option<&str>) -> Context {
     let _ = computer_name;
@@ -71,5 +103,29 @@ pub fn create_pc_context(computer_name: Option<&str>) -> Context {
 impl Context {
     pub fn is_session(&self) -> bool {
         self.secret_key.as_ref().map(|k| !k.is_empty()).unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_device_name_prefers_first_non_empty_trimmed_candidate() {
+        let got = resolve_device_name(&[Some("   "), Some("  DESKTOP-WIN11 \n"), Some("fallback")]);
+        assert_eq!(got, "DESKTOP-WIN11");
+    }
+
+    #[test]
+    fn resolve_device_name_falls_back_by_os_when_all_missing() {
+        let got = resolve_device_name(&[None, Some(""), Some(" \t\n ")]);
+        let expected = if cfg!(target_os = "windows") {
+            "Zalo Windows"
+        } else if cfg!(target_os = "macos") {
+            "Zalo macOS"
+        } else {
+            "Zalo Desktop"
+        };
+        assert_eq!(got, expected);
     }
 }

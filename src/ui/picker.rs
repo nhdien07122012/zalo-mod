@@ -37,7 +37,7 @@ use crate::app::{AppEvent, AppStore, media_actions, media_cache};
 use crate::i18n::{Lang, t};
 use crate::ui::common::{render_picker_sticker_img, request_emoji_for_store};
 use crate::ui::icons::{IconKind, icon};
-use crate::ui::theme::{Palette, hexa, palette};
+use crate::ui::theme::{Palette, hexa, palette, fpx};
 
 /// Debounce tìm sticker / GIF (180ms: gõ xong hiện kết quả tức thì không cần Enter).
 const SEARCH_DEBOUNCE_MS: u64 = 180;
@@ -408,7 +408,7 @@ impl PickerView {
                 .rounded(px(8.0))
                 .bg(bg)
                 .text_color(fg)
-                .text_size(px(12.5))
+                .text_size(fpx(12.5))
                 .font_weight(if active {
                     FontWeight::SEMIBOLD
                 } else {
@@ -558,11 +558,11 @@ impl PickerView {
             .child(
                 div()
                     .id("picker-search-box")
-                    .h(px(30.0))
+                    .h(crate::ui::theme::spx(30.0))
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .px(px(8.0))
+                    .px(crate::ui::theme::spx(8.0))
                     .rounded(px(6.0))
                     .bg(pal.surface2)
                     .border_1()
@@ -632,7 +632,7 @@ impl PickerView {
             .gap(px(6.0))
             .child(
                 div()
-                    .text_size(px(12.5))
+                    .text_size(fpx(12.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(pal.text)
                     .truncate()
@@ -645,7 +645,7 @@ impl PickerView {
                     .py(px(1.0))
                     .rounded_full()
                     .bg(pal.surface3)
-                    .text_size(px(10.5))
+                    .text_size(fpx(10.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(pal.muted)
                     .flex_shrink_0()
@@ -719,7 +719,7 @@ impl PickerView {
                     .rounded(px(7.0))
                     .bg(danger_bg)
                     .text_color(pal.danger)
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
                     .hover(move |s| s.bg(danger_hover))
@@ -742,7 +742,7 @@ impl PickerView {
                     .rounded(px(7.0))
                     .bg(pal.accent_soft)
                     .text_color(pal.accent_fg)
-                    .text_size(px(11.5))
+                    .text_size(fpx(11.5))
                     .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
                     .hover(move |s| s.bg(pal.surface3))
@@ -781,7 +781,7 @@ impl PickerView {
                 .rounded(px(7.0))
                 .bg(bg)
                 .text_color(fg)
-                .text_size(px(11.5))
+                .text_size(fpx(11.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .cursor_pointer()
                 .hover(move |s| {
@@ -942,7 +942,7 @@ impl PickerView {
                     .gap(px(6.0))
                     .child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.muted)
                             .child(t(lang, "Gần đây", "Recent")),
@@ -962,7 +962,7 @@ impl PickerView {
                     .justify_between()
                     .child(
                         div()
-                            .text_size(px(12.0))
+                            .text_size(fpx(12.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.text2)
                             .truncate()
@@ -974,7 +974,7 @@ impl PickerView {
                             .px(px(6.0))
                             .py(px(2.0))
                             .rounded(px(5.0))
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .text_color(pal.accent_fg)
                             .cursor_pointer()
                             .hover(move |s| s.bg(pal.accent_soft))
@@ -1064,7 +1064,7 @@ impl PickerView {
         let heading = format!("{} \"{query}\"", t(lang, "Kết quả cho", "Results for"));
         let mut col = div().flex().flex_col().gap(px(10.0)).w_full().child(
             div()
-                .text_size(px(11.5))
+                .text_size(fpx(11.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(pal.muted)
                 .child(heading),
@@ -1085,7 +1085,7 @@ impl PickerView {
                         .bg(if is_mine { pal.accent_soft } else { pal.surface2 })
                         .border_1()
                         .border_color(if is_mine { pal.accent2 } else { pal.border })
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(if is_mine { pal.accent_fg } else { pal.text2 })
                         .cursor_pointer()
@@ -1139,7 +1139,7 @@ impl PickerView {
                                 .gap(px(6.0))
                                 .child(
                                     div()
-                                        .text_size(px(12.0))
+                                        .text_size(fpx(12.0))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(pal.text2)
                                         .truncate()
@@ -1152,7 +1152,7 @@ impl PickerView {
                                         .rounded_full()
                                         .bg(tag_bg)
                                         .text_color(tag_fg)
-                                        .text_size(px(10.5))
+                                        .text_size(fpx(10.5))
                                         .font_weight(FontWeight::MEDIUM)
                                         .child(tag),
                                 ),
@@ -1290,7 +1290,7 @@ impl PickerView {
                         div()
                             .w_full()
                             .text_center()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(pal.text)
                             .truncate()
@@ -1307,7 +1307,7 @@ impl PickerView {
                             .py(px(1.0))
                             .rounded(px(5.0))
                             .bg(pal.glass)
-                            .text_size(px(10.0))
+                            .text_size(fpx(10.0))
                             .child("💰"),
                     );
                 }
@@ -1354,7 +1354,7 @@ impl PickerView {
                     .gap(px(6.0))
                     .child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(fpx(11.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(pal.muted)
                             .child(format!("{title} ({count})")),
@@ -1382,7 +1382,7 @@ impl PickerView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(12.0))
+                    .text_size(fpx(12.0))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(pal.accent_fg)
                     .cursor_pointer()
@@ -1423,7 +1423,7 @@ impl PickerView {
 
         let mut col = div().flex().flex_col().gap(px(6.0)).w_full().child(
             div()
-                .text_size(px(11.5))
+                .text_size(fpx(11.5))
                 .text_color(pal.muted)
                 .pb(px(4.0))
                 .child(t(
@@ -1513,7 +1513,7 @@ impl PickerView {
                                 .flex_col()
                                 .child(
                                     div()
-                                        .text_size(px(12.5))
+                                        .text_size(fpx(12.5))
                                         .font_weight(FontWeight::MEDIUM)
                                         .text_color(pal.text)
                                         .truncate()
@@ -1521,7 +1521,7 @@ impl PickerView {
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(11.0))
+                                        .text_size(fpx(11.0))
                                         .text_color(pal.muted)
                                         .child(sub_label),
                                 ),
@@ -1838,7 +1838,7 @@ impl PickerView {
                 .child(
                     div()
                         .id("emo-cat-all")
-                        .h(px(26.0))
+                        .h(crate::ui::theme::spx(26.0))
                         .px(px(8.0))
                         .rounded(px(6.0))
                         .bg(if all_active {
@@ -1850,7 +1850,7 @@ impl PickerView {
                         .items_center()
                         .justify_center()
                         .text_color(if all_active { pal.accent_fg } else { pal.muted })
-                        .text_size(px(11.0))
+                        .text_size(fpx(11.0))
                         .font_weight(FontWeight::MEDIUM)
                         .cursor_pointer()
                         .hover(move |s| s.bg(pal.surface3))
@@ -1947,7 +1947,7 @@ impl PickerView {
             if !filtering && !label.is_empty() {
                 sec_wrap = sec_wrap.child(
                     div()
-                        .text_size(px(11.5))
+                        .text_size(fpx(11.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(pal.muted)
                         .child(label),
@@ -1983,7 +1983,7 @@ impl PickerView {
                                 "em-{sec_idx}-{row_idx}-{c_idx}"
                             )))
                             .flex_1()
-                            .h(px(34.0))
+                            .h(crate::ui::theme::spx(34.0))
                             .rounded(px(7.0))
                             .flex()
                             .items_center()
@@ -2000,7 +2000,7 @@ impl PickerView {
                     );
                 }
                 for _ in chunk.len()..cols {
-                    row = row.child(div().flex_1().h(px(34.0)));
+                    row = row.child(div().flex_1().h(crate::ui::theme::spx(34.0)));
                 }
                 grid = grid.child(row);
             }
@@ -2038,7 +2038,7 @@ impl PickerView {
                 .px(px(12.0))
                 .child(
                     div()
-                        .text_size(px(12.5))
+                        .text_size(fpx(12.5))
                         .text_color(pal.muted)
                         .text_center()
                         .child(format!(
@@ -2055,7 +2055,7 @@ impl PickerView {
                         .bg(pal.surface2)
                         .border_1()
                         .border_color(pal.border)
-                        .text_size(px(12.0))
+                        .text_size(fpx(12.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(pal.text)
                         .cursor_pointer()
@@ -2257,7 +2257,7 @@ impl PickerView {
             .flex()
             .items_center()
             .justify_center()
-            .text_size(px(12.5))
+            .text_size(fpx(12.5))
             .text_color(pal.muted)
             .text_center()
             .child(msg.into())

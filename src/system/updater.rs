@@ -711,6 +711,19 @@ fn url_asset_extension(url: &str) -> &'static str {
 
 /// Áp dụng gói cập nhật đã xác thực và khởi động lại Zalux (atomic swap theo OS).
 pub fn apply_and_relaunch(kind: &InstallKind, staged_path: &Path) -> Result<(), String> {
+    apply_staged_update(kind, staged_path, true)
+}
+
+/// Áp dụng gói cập nhật đã xác thực khi người dùng thoát app (atomic swap, không mở lại).
+pub fn apply_without_relaunch(kind: &InstallKind, staged_path: &Path) -> Result<(), String> {
+    apply_staged_update(kind, staged_path, false)
+}
+
+fn apply_staged_update(
+    kind: &InstallKind,
+    staged_path: &Path,
+    relaunch: bool,
+) -> Result<(), String> {
     if !staged_path.exists() {
         return Err("Không tìm thấy tệp cập nhật đã tải".into());
     }
@@ -719,10 +732,10 @@ pub fn apply_and_relaunch(kind: &InstallKind, staged_path: &Path) -> Result<(), 
             Err("Bản cài đặt cấp hệ thống cần cập nhật qua trình quản lý gói hoặc trang phát hành".into())
         }
         InstallKind::LinuxAppImage(target) | InstallKind::PortableBinary(target) => {
-            apply_binary_swap_and_relaunch(target, staged_path)
+            apply_binary_swap(target, staged_path, relaunch)
         }
         InstallKind::MacAppBundle(bundle_path) => {
-            apply_macos_bundle_swap_and_relaunch(bundle_path, staged_path)
+            apply_macos_bundle_swap(bundle_path, staged_path, relaunch)
         }
     }
 }
@@ -742,7 +755,11 @@ fn set_executable(_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn apply_binary_swap_and_relaunch(target: &Path, staged_path: &Path) -> Result<(), String> {
+fn apply_binary_swap(
+    target: &Path,
+    staged_path: &Path,
+    relaunch: bool,
+) -> Result<(), String> {
     let parent = target
         .parent()
         .ok_or_else(|| "Không xác định được thư mục cài đặt hiện tại".to_string())?;
@@ -792,9 +809,11 @@ fn apply_binary_swap_and_relaunch(target: &Path, staged_path: &Path) -> Result<(
 
     let _ = fs::remove_file(staged_path);
 
-    std::process::Command::new(target)
-        .spawn()
-        .map_err(|e| format!("Đã cập nhật xong nhưng không thể tự mở lại ứng dụng: {e}"))?;
+    if relaunch {
+        std::process::Command::new(target)
+            .spawn()
+            .map_err(|e| format!("Đã cập nhật xong nhưng không thể tự mở lại ứng dụng: {e}"))?;
+    }
 
     Ok(())
 }
@@ -853,9 +872,10 @@ fn extract_windows_exe_from_zip(
     Ok(())
 }
 
-fn apply_macos_bundle_swap_and_relaunch(
+fn apply_macos_bundle_swap(
     bundle_path: &Path,
     staged_path: &Path,
+    relaunch: bool,
 ) -> Result<(), String> {
     let extract_dir = updates_cache_dir().join("mac-extract");
     let _ = fs::remove_dir_all(&extract_dir);
@@ -893,11 +913,13 @@ fn apply_macos_bundle_swap_and_relaunch(
     let _ = fs::remove_dir_all(&extract_dir);
     let _ = fs::remove_file(staged_path);
 
-    std::process::Command::new("open")
-        .arg("-n")
-        .arg(bundle_path)
-        .spawn()
-        .map_err(|e| format!("Đã cập nhật xong nhưng không thể mở lại Zalux.app: {e}"))?;
+    if relaunch {
+        std::process::Command::new("open")
+            .arg("-n")
+            .arg(bundle_path)
+            .spawn()
+            .map_err(|e| format!("Đã cập nhật xong nhưng không thể mở lại Zalux.app: {e}"))?;
+    }
 
     Ok(())
 }

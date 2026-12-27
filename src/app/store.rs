@@ -154,6 +154,8 @@ pub struct AppStore {
     pub settings_target_tab: Option<usize>,
     /// Trạng thái kiểm tra / tải / áp dụng cập nhật tự động.
     pub update_state: crate::system::updater::UpdateState,
+    /// Phiên bản banner cập nhật người dùng đã bấm ẩn (`×`) trên cửa sổ chính.
+    pub update_banner_dismissed_ver: Option<String>,
     pub sync_open: bool,
     pub storage_modal_open: bool,
     /// Mở modal Quản lý tương tác (`Some(0)` = Bạn bè, `Some(1)` = Nhóm).
@@ -376,6 +378,7 @@ impl AppStore {
             settings_open: false,
             settings_target_tab: None,
             update_state: crate::system::updater::UpdateState::default(),
+            update_banner_dismissed_ver: None,
             sync_open: false,
             storage_modal_open: false,
             contact_manager_open: None,

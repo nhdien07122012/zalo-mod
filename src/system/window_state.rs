@@ -164,6 +164,10 @@ pub struct ShellSettings {
     pub autostart: bool,
     /// Tự động kiểm tra bản cập nhật mới từ GitHub Releases ở nền.
     pub auto_check_updates: bool,
+    /// Tự động tải & xác thực sẵn bản cập nhật ở nền khi phát hiện phiên bản mới.
+    pub auto_download_updates: bool,
+    /// Chu kỳ tự kiểm tra cập nhật ở nền theo phút (`15 | 30 | 60 | 240 | 480`).
+    pub update_check_interval_mins: u32,
     /// Tự động đồng bộ lịch sử tin nhắn từ điện thoại (Sync v2) khi mở ứng dụng.
     pub auto_sync_on_startup: bool,
     /// Khởi động thu nhỏ xuống khay hệ thống khi đã có phiên đăng nhập.
@@ -248,6 +252,8 @@ impl Default for ShellSettings {
             minimize_to_tray: true,
             autostart: false,
             auto_check_updates: true,
+            auto_download_updates: true,
+            update_check_interval_mins: 30,
             auto_sync_on_startup: false,
             start_minimized: false,
             auto_sync_min_interval_hours: 0,
@@ -293,6 +299,7 @@ impl ShellSettings {
                 | "minimize_to_tray"
                 | "autostart"
                 | "auto_check_updates"
+                | "auto_download_updates"
                 | "auto_sync_on_startup"
                 | "start_minimized"
                 | "cap_60fps"
@@ -310,6 +317,7 @@ impl ShellSettings {
                         "minimize_to_tray" => out.minimize_to_tray = b,
                         "autostart" => out.autostart = b,
                         "auto_check_updates" => out.auto_check_updates = b,
+                        "auto_download_updates" => out.auto_download_updates = b,
                         "auto_sync_on_startup" => out.auto_sync_on_startup = b,
                         "start_minimized" => out.start_minimized = b,
                         "cap_60fps" => out.cap_60fps = b,
@@ -376,6 +384,13 @@ impl ShellSettings {
                     if let Some(n) = v.as_u64() {
                         if matches!(n, 0 | 1 | 4 | 12 | 24) {
                             out.auto_sync_min_interval_hours = n as u32;
+                        }
+                    }
+                }
+                "update_check_interval_mins" => {
+                    if let Some(n) = v.as_u64() {
+                        if matches!(n, 15 | 30 | 60 | 240 | 480) {
+                            out.update_check_interval_mins = n as u32;
                         }
                     }
                 }
@@ -945,6 +960,8 @@ mod tests {
             minimize_to_tray: true,
             autostart: true,
             auto_check_updates: false,
+            auto_download_updates: false,
+            update_check_interval_mins: 60,
             auto_sync_on_startup: true,
             start_minimized: true,
             auto_sync_min_interval_hours: 4,
@@ -965,7 +982,7 @@ mod tests {
         let json = serde_json::to_string(&s).unwrap();
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         let obj = v.as_object().unwrap();
-        assert_eq!(obj.len(), 26);
+        assert_eq!(obj.len(), 28);
         assert_eq!(v["theme"], "light");
         assert_eq!(v["lang"], "en");
         assert_eq!(v["font_size"], "125%");
@@ -983,6 +1000,8 @@ mod tests {
         assert_eq!(v["hide_seen"], true);
         assert_eq!(v["quick_reply_enabled"], true);
         assert_eq!(v["auto_sync_on_startup"], true);
+        assert_eq!(v["auto_download_updates"], false);
+        assert_eq!(v["update_check_interval_mins"], 60);
         assert_eq!(v["start_minimized"], true);
         assert_eq!(v["auto_sync_min_interval_hours"], 4);
         assert_eq!(v["last_sync_ms"], 1_700_000_000_000i64);
@@ -1018,24 +1037,32 @@ mod tests {
 
         let legacy_json: ShellSettings = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
         assert!(!legacy_json.auto_sync_on_startup);
+        assert!(legacy_json.auto_download_updates);
+        assert_eq!(legacy_json.update_check_interval_mins, 30);
         assert!(!legacy_json.start_minimized);
         assert_eq!(legacy_json.auto_sync_min_interval_hours, 0);
         assert_eq!(legacy_json.last_sync_ms, 0);
 
         let patched = merged.merged_with_patch(&serde_json::json!({
             "start_minimized": true,
+            "auto_download_updates": false,
+            "update_check_interval_mins": 15,
             "auto_sync_min_interval_hours": 12,
             "last_sync_ms": 5_000,
         }));
         assert!(patched.start_minimized);
+        assert!(!patched.auto_download_updates);
+        assert_eq!(patched.update_check_interval_mins, 15);
         assert_eq!(patched.auto_sync_min_interval_hours, 12);
         assert_eq!(patched.last_sync_ms, 5_000);
 
         let invalid_interval = patched.merged_with_patch(&serde_json::json!({
             "auto_sync_min_interval_hours": 7,
+            "update_check_interval_mins": 99,
             "last_sync_ms": -10,
         }));
         assert_eq!(invalid_interval.auto_sync_min_interval_hours, 12);
+        assert_eq!(invalid_interval.update_check_interval_mins, 15);
         assert_eq!(invalid_interval.last_sync_ms, 5_000);
 
         // Kiểm tra ngưỡng giờ tự đồng bộ lúc khởi động.

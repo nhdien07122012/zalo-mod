@@ -2761,8 +2761,75 @@ impl SettingsModalView {
         let st_auto = self.store.clone();
         let st_min = self.store.clone();
         let st_upd = self.store.clone();
+        let st_autodl = self.store.clone();
         let st_sync = self.store.clone();
         let st_sync_now = self.store.clone();
+        let update_interval_panel = if cfg.auto_check_updates {
+            let cur_m = cfg.update_check_interval_mins;
+            let mut row = div()
+                .w_full()
+                .px(px(14.0))
+                .py(px(9.0))
+                .border_t_1()
+                .border_color(pal.line_soft)
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(px(6.0))
+                .child(
+                    div()
+                        .text_size(fpx(11.5))
+                        .text_color(pal.muted)
+                        .mr(px(2.0))
+                        .child(t(lang, "Chu kỳ kiểm tra:", "Check every:")),
+                );
+            for (m, lbl_vi, lbl_en, cid) in [
+                (15u32, "15 phút", "15m", "set-sys-upd-int-15"),
+                (30u32, "30 phút", "30m", "set-sys-upd-int-30"),
+                (60u32, "1 giờ", "1h", "set-sys-upd-int-60"),
+                (240u32, "4 giờ", "4h", "set-sys-upd-int-240"),
+                (480u32, "8 giờ", "8h", "set-sys-upd-int-480"),
+            ] {
+                let active = cur_m == m;
+                let st_m = self.store.clone();
+                row = row.child(
+                    div()
+                        .id(cid)
+                        .px(px(9.0))
+                        .py(px(4.0))
+                        .rounded(px(7.0))
+                        .bg(if active { pal.accent_soft } else { pal.surface2 })
+                        .border_1()
+                        .border_color(if active {
+                            hexa(0x3f9bff, 0.36)
+                        } else {
+                            pal.border
+                        })
+                        .text_size(fpx(11.0))
+                        .font_weight(if active {
+                            FontWeight::SEMIBOLD
+                        } else {
+                            FontWeight::MEDIUM
+                        })
+                        .text_color(if active { pal.accent_fg } else { pal.text2 })
+                        .cursor_pointer()
+                        .hover(move |s| if active { s } else { s.bg(pal.surface3) })
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            apply_shell_patch(
+                                &st_m,
+                                json!({ "update_check_interval_mins": m }),
+                                Some(window),
+                                cx,
+                            );
+                        })
+                        .child(t(lang, lbl_vi, lbl_en)),
+                );
+            }
+            Some(row)
+        } else {
+            None
+        };
         let last_sync_label = format_last_sync_label(cfg.last_sync_ms, lang);
         let interval_chips = if cfg.auto_sync_on_startup {
             let cur_h = cfg.auto_sync_min_interval_hours;
@@ -2972,6 +3039,33 @@ impl SettingsModalView {
                     );
                 },
             ))
+            .child(grouped_toggle_row(
+                "set-sys-autodownload",
+                IconKind::Download,
+                t(
+                    lang,
+                    "Tự động tải bản cập nhật ở nền",
+                    "Auto-download updates in background",
+                ),
+                t(
+                    lang,
+                    "Tự tải & xác thực chữ ký bản mới, sẵn sàng áp dụng khi khởi động lại hoặc thoát app",
+                    "Download & verify new releases automatically, ready to apply on restart or quit",
+                ),
+                cfg.auto_download_updates,
+                !cfg.auto_check_updates,
+                true,
+                pal,
+                move |v, window, cx| {
+                    apply_shell_patch(
+                        &st_autodl,
+                        json!({ "auto_download_updates": v }),
+                        Some(window),
+                        cx,
+                    );
+                },
+            ))
+            .when_some(update_interval_panel, |el, row| el.child(row))
             .child(grouped_toggle_row(
                 "set-sys-autosync",
                 IconKind::Sync,

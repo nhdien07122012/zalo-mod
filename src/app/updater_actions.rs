@@ -9,7 +9,7 @@ use crate::i18n::t;
 use crate::system::updater::{self, CheckOutcome, UpdatePhase};
 
 /// Khởi chạy kiểm tra cập nhật nền sau khi mở app (trễ 12 giây để không chặn khởi động)
-/// và lặp lại định kỳ mỗi 8 giờ nếu `auto_check_updates` đang bật.
+/// và lặp lại định kỳ theo cấu hình (`update_check_interval_mins`, mặc định 30 phút) nếu `auto_check_updates` đang bật.
 pub fn start_background_update_check(store: Entity<AppStore>, cx: &mut App) {
     spawn_bg(async {
         updater::cleanup_stale_update_files();
@@ -21,16 +21,17 @@ pub fn start_background_update_check(store: Entity<AppStore>, cx: &mut App) {
             .await;
 
         loop {
-            let should_check = cx
-                .update(|cx| {
-                    let s = store.read(cx);
-                    s.shell_settings.auto_check_updates
-                        && !s.update_state.is_busy()
-                        && !matches!(
-                            s.update_state.phase,
-                            UpdatePhase::ReadyToRestart { .. } | UpdatePhase::Available(_)
-                        )
-                });
+            let (should_check, interval_mins) = cx.update(|cx| {
+                let s = store.read(cx);
+                let check = s.shell_settings.auto_check_updates
+                    && !s.update_state.is_busy()
+                    && !matches!(
+                        s.update_state.phase,
+                        UpdatePhase::ReadyToRestart { .. } | UpdatePhase::Available(_)
+                    );
+                let mins = s.shell_settings.update_check_interval_mins.max(15);
+                (check, mins)
+            });
             if should_check {
                 let st = store.clone();
                 cx.update(|cx| {
@@ -38,7 +39,7 @@ pub fn start_background_update_check(store: Entity<AppStore>, cx: &mut App) {
                 });
             }
             cx.background_executor()
-                .timer(Duration::from_secs(8 * 3600))
+                .timer(Duration::from_secs(u64::from(interval_mins) * 60))
                 .await;
         }
     })
@@ -66,7 +67,7 @@ pub fn check_for_updates_now(store: Entity<AppStore>, manual: bool, cx: &mut App
         };
         let hm = updater::now_hhmm();
         cx.update(|cx| {
-            store.update(cx, |s, cx| {
+            let auto_dl = store.update(cx, |s, cx| {
                 // Nếu đang tải/cài đặt thì không ghi đè trạng thái.
                 if matches!(
                     s.update_state.phase,
@@ -74,11 +75,18 @@ pub fn check_for_updates_now(store: Entity<AppStore>, manual: bool, cx: &mut App
                         | UpdatePhase::ReadyToRestart { .. }
                         | UpdatePhase::Applying(_)
                 ) {
-                    return;
+                    return false;
                 }
+                let mut start_dl = false;
                 match result {
                     Ok(CheckOutcome::Available(rel)) => {
                         s.update_state.last_checked_hm = Some(hm);
+                        if s.update_banner_dismissed_ver.as_deref() != Some(rel.version.as_str()) {
+                            s.update_banner_dismissed_ver = None;
+                        }
+                        start_dl = s.shell_settings.auto_download_updates
+                            && s.update_state.install_kind.can_self_replace()
+                            && rel.asset_url.is_some();
                         s.update_state.phase = UpdatePhase::Available(*rel);
                     }
                     Ok(CheckOutcome::UpToDate) => {
@@ -94,7 +102,11 @@ pub fn check_for_updates_now(store: Entity<AppStore>, manual: bool, cx: &mut App
                     }
                 }
                 cx.notify();
+                start_dl
             });
+            if auto_dl {
+                start_download_update_inner(store.clone(), true, cx);
+            }
         });
     })
     .detach();
@@ -102,6 +114,10 @@ pub fn check_for_updates_now(store: Entity<AppStore>, manual: bool, cx: &mut App
 
 /// Tải gói cập nhật mới và xác thực SHA-256 + Ed25519 (hoặc mở trang Release nếu cài hệ thống).
 pub fn start_download_update(store: Entity<AppStore>, cx: &mut App) {
+    start_download_update_inner(store, false, cx);
+}
+
+fn start_download_update_inner(store: Entity<AppStore>, silent: bool, cx: &mut App) {
     let (release, install_kind) = {
         let s = store.read(cx);
         let rel = match &s.update_state.phase {
@@ -112,7 +128,9 @@ pub fn start_download_update(store: Entity<AppStore>, cx: &mut App) {
     };
 
     if !install_kind.can_self_replace() || release.asset_url.is_none() {
-        open_external(&release.release_url);
+        if !silent {
+            open_external(&release.release_url);
+        }
         return;
     }
 
@@ -179,16 +197,21 @@ pub fn start_download_update(store: Entity<AppStore>, cx: &mut App) {
                         s.show_toast(msg, false, cx);
                     }
                     Err(err) => {
-                        s.update_state.phase = UpdatePhase::Error(err.clone());
-                        s.show_toast(
-                            t(
-                                lang,
-                                "Không thể tải bản cập nhật",
-                                "Failed to download update",
-                            ),
-                            true,
-                            cx,
-                        );
+                        if silent {
+                            tracing::debug!("[updater] background download skipped/failed: {err}");
+                            s.update_state.phase = UpdatePhase::Available(release);
+                        } else {
+                            s.update_state.phase = UpdatePhase::Error(err);
+                            s.show_toast(
+                                t(
+                                    lang,
+                                    "Không thể tải bản cập nhật",
+                                    "Failed to download update",
+                                ),
+                                true,
+                                cx,
+                            );
+                        }
                     }
                 }
                 cx.notify();

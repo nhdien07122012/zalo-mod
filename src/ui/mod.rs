@@ -32,13 +32,17 @@ use std::time::Duration;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Animation, AnimationExt as _, BoxShadow, MouseButton, div, ease_out_quint, point, px, size,
-    App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, Render, Styled, Subscription, Window,
+    Animation, AnimationExt as _, AnyElement, App, AppContext, BoxShadow, Context, Entity,
+    FocusHandle, Focusable, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
+    ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div,
+    ease_out_quint, point, px, size,
 };
 
-use crate::app::{chat_actions, AppEvent, AppStore};
+use crate::app::{AppEvent, AppStore, chat_actions, updater_actions};
+use crate::i18n::{Lang, t};
 use crate::system;
+use crate::system::updater::{self, UpdatePhase, UpdateState};
+use crate::ui::icons::{IconKind, icon};
 
 /// Ngưỡng thu gọn cột danh sách (sidebar) sang ngăn kéo nổi overlay phủ lên màn hoạt động.
 const COMPACT_SIDEBAR_BP: f64 = 900.0;
@@ -441,6 +445,194 @@ impl Focusable for RootShell {
     }
 }
 
+fn render_update_banner(
+    store: &Entity<AppStore>,
+    lang: Lang,
+    upd: &UpdateState,
+    dismissed_ver: Option<&str>,
+    pal: theme::Palette,
+) -> Option<AnyElement> {
+    let ver = upd.available_version()?.to_string();
+    if dismissed_ver == Some(ver.as_str()) {
+        return None;
+    }
+
+    let (bg, border_col, icon_kind, icon_col, text, action_btn): (
+        gpui::Hsla,
+        gpui::Hsla,
+        IconKind,
+        gpui::Hsla,
+        String,
+        Option<AnyElement>,
+    ) = match &upd.phase {
+        UpdatePhase::ReadyToRestart { release, .. } => {
+            let st_restart = store.clone();
+            let txt = if lang.is_en() {
+                format!("Zalo v{} is ready — restart to update", release.version)
+            } else {
+                format!(
+                    "Đã tải sẵn Zalo v{} — Khởi động lại để cập nhật",
+                    release.version
+                )
+            };
+            let btn = div()
+                .id("banner-update-restart")
+                .px(px(10.0))
+                .py(px(4.0))
+                .rounded(px(7.0))
+                .bg(pal.green)
+                .text_color(theme::hex(0xffffff))
+                .text_size(theme::fpx(11.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .whitespace_nowrap()
+                .cursor_pointer()
+                .hover(move |s| s.opacity(0.9))
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    updater_actions::apply_staged_update_and_restart(st_restart.clone(), cx);
+                })
+                .child(t(lang, "Khởi động lại ngay", "Restart now"))
+                .into_any_element();
+            (
+                theme::hexa(0x22c55e, if pal.is_dark { 0.14 } else { 0.10 }),
+                theme::hexa(0x22c55e, 0.32),
+                IconKind::RotateCw,
+                pal.green,
+                txt,
+                Some(btn),
+            )
+        }
+        UpdatePhase::Available(rel) => {
+            let st_dl = store.clone();
+            let direct = upd.install_kind.can_self_replace() && rel.asset_url.is_some();
+            let txt = if lang.is_en() {
+                format!("New version Zalo v{} is available", rel.version)
+            } else {
+                format!("Có phiên bản mới Zalo v{}", rel.version)
+            };
+            let btn = div()
+                .id("banner-update-go")
+                .px(px(10.0))
+                .py(px(4.0))
+                .rounded(px(7.0))
+                .bg(pal.accent)
+                .text_color(pal.accent_ink)
+                .text_size(theme::fpx(11.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .whitespace_nowrap()
+                .cursor_pointer()
+                .hover(move |s| s.bg(pal.accent2))
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    updater_actions::start_download_update(st_dl.clone(), cx);
+                })
+                .child(if direct {
+                    t(lang, "Cập nhật ngay", "Update now")
+                } else {
+                    t(lang, "Tải về", "Download")
+                })
+                .into_any_element();
+            (
+                theme::hexa(0x3f9bff, if pal.is_dark { 0.14 } else { 0.10 }),
+                theme::hexa(0x3f9bff, 0.30),
+                IconKind::Download,
+                pal.accent_fg,
+                txt,
+                Some(btn),
+            )
+        }
+        UpdatePhase::Downloading {
+            release,
+            downloaded,
+            total,
+        } => {
+            let txt = if *total > 0 {
+                let pct = ((*downloaded as f64 / *total as f64).clamp(0.0, 1.0) * 100.0).round() as u32;
+                if lang.is_en() {
+                    format!("Downloading Zalo v{}… {pct}%", release.version)
+                } else {
+                    format!("Đang tải bản cập nhật Zalo v{}… {pct}%", release.version)
+                }
+            } else {
+                let mb = updater::format_mb(*downloaded);
+                if lang.is_en() {
+                    format!("Downloading Zalo v{}… {mb}", release.version)
+                } else {
+                    format!("Đang tải bản cập nhật Zalo v{}… {mb}", release.version)
+                }
+            };
+            (
+                theme::hexa(0x3f9bff, if pal.is_dark { 0.10 } else { 0.08 }),
+                theme::hexa(0x3f9bff, 0.24),
+                IconKind::Download,
+                pal.accent_fg,
+                txt,
+                None,
+            )
+        }
+        _ => return None,
+    };
+
+    let st_dismiss = store.clone();
+    let dismiss_ver = ver;
+    let mut row = div()
+        .id("main-update-banner")
+        .w_full()
+        .flex_shrink_0()
+        .px(px(14.0))
+        .py(px(6.0))
+        .bg(bg)
+        .border_b_1()
+        .border_color(border_col)
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(10.0))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .min_w(px(0.0))
+                .flex_1()
+                .child(icon(icon_kind, 14.0, icon_col))
+                .child(
+                    div()
+                        .text_size(theme::fpx(12.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(pal.text)
+                        .truncate()
+                        .child(text),
+                ),
+        );
+
+    let mut right = div().flex().items_center().gap(px(8.0)).flex_shrink_0();
+    if let Some(btn) = action_btn {
+        right = right.child(btn);
+    }
+    right = right.child(
+        div()
+            .id("banner-update-dismiss")
+            .size(px(22.0))
+            .rounded(px(6.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .hover(move |s| s.bg(pal.surface3))
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                st_dismiss.update(cx, |s, cx| {
+                    s.update_banner_dismissed_ver = Some(dismiss_ver.clone());
+                    cx.notify();
+                });
+            })
+            .child(icon(IconKind::Close, 13.0, pal.muted)),
+    );
+    row = row.child(right);
+    Some(row.into_any_element())
+}
+
 impl Render for RootShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Giải phóng ngay GPU Texture Atlas của các ảnh đã bị đuổi khỏi LRU hoặc sau khi đóng Lightbox.
@@ -470,14 +662,16 @@ impl Render for RootShell {
             });
         }
 
-        let (logged_in, me_name, theme_name, font_size, rail_tab, has_active, show_info, compact_sidebar_open,
+        let (logged_in, lang, me_name, theme_name, font_size, rail_tab, has_active, show_info, compact_sidebar_open,
             sidebar_drawer_gen, info_drawer_gen, sticker_open, toast, toast_error,
             person_card, group_popup_open, create_group_open, invite_group_open,
             group_call_pick_open, group_call_invite_open, profile_modal_open,
-            settings_open, sync_open, storage_modal_open, contact_manager_open, lightbox_open) = {
+            settings_open, sync_open, storage_modal_open, contact_manager_open, lightbox_open,
+            update_state, update_banner_dismissed_ver) = {
             let s = self.store.read(cx);
             (
                 s.logged_in,
+                s.lang(),
                 s.me.name.trim().to_string(),
                 s.shell_settings.theme.clone(),
                 s.shell_settings.font_size.clone(),
@@ -502,6 +696,8 @@ impl Render for RootShell {
                 s.storage_modal_open,
                 s.contact_manager_open.is_some(),
                 s.lightbox.is_some(),
+                s.update_state.clone(),
+                s.update_banner_dismissed_ver.clone(),
             )
         };
 
@@ -587,6 +783,13 @@ impl Render for RootShell {
             .update(cx, |v, cx| v.render_pane(composer_el, picker_el, window, cx));
 
         let call_bar = call::render_call_bar(&self.store, window, cx);
+        let update_banner = render_update_banner(
+            &self.store,
+            lang,
+            &update_state,
+            update_banner_dismissed_ver.as_deref(),
+            pal,
+        );
 
         let mut root = div()
             .id("zalux-root-shell")
@@ -603,6 +806,9 @@ impl Render for RootShell {
 
         if let Some(bar) = call_bar {
             root = root.child(bar);
+        }
+        if let Some(banner) = update_banner {
+            root = root.child(banner);
         }
 
         // Bố cục chính responsive:

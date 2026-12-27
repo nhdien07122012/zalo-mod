@@ -477,13 +477,34 @@ fn main() {
                             }
                         });
                     }
+                    let pending_update = {
+                        let s = store.read(cx);
+                        if s.shell_settings.auto_download_updates
+                            && s.update_state.install_kind.can_self_replace()
+                        {
+                            if let system::updater::UpdatePhase::ReadyToRestart {
+                                staged_path,
+                                ..
+                            } = &s.update_state.phase
+                            {
+                                Some((s.update_state.install_kind.clone(), staged_path.clone()))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    };
                     system::mark_quitting();
                     for win in cx.windows() {
                         let _ = win.update(cx, |_, window, _| window.remove_window());
                     }
                     cx.quit();
-                    std::thread::spawn(|| {
+                    std::thread::spawn(move || {
                         std::thread::sleep(std::time::Duration::from_millis(120));
+                        if let Some((kind, path)) = pending_update {
+                            let _ = system::updater::apply_without_relaunch(&kind, &path);
+                        }
                         std::process::exit(0);
                     });
                 }

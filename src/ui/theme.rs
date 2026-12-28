@@ -3,7 +3,7 @@
 //! Hỗ trợ đầy đủ 2 bảng màu **Obsidian Dark** và **Light**, chuyển đổi tức thì
 //! cùng với đồng bộ `gpui_component::ThemeMode`.
 
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 
 use gpui::{App, Hsla, Pixels, Window, px};
 use gpui_component::{Theme, ThemeMode};
@@ -13,6 +13,19 @@ use crate::system::window_state::{
 };
 
 static ACTIVE_FONT_SCALE_PCT: AtomicU16 = AtomicU16::new(FONT_SCALE_DEFAULT_PCT);
+static ACTIVE_WALLPAPER: AtomicBool = AtomicBool::new(false);
+
+/// Bật/tắt chế độ bán trong suốt cho các panel khi có ảnh nền ứng dụng.
+#[inline]
+pub fn set_wallpaper_active(active: bool) {
+    ACTIVE_WALLPAPER.store(active, Ordering::Relaxed);
+}
+
+/// Kiểm tra ứng dụng đang hiển thị ảnh nền hay không.
+#[inline]
+pub fn is_wallpaper_active() -> bool {
+    ACTIVE_WALLPAPER.load(Ordering::Relaxed)
+}
 
 /// Cỡ chữ tin nhắn chuẩn (px) ở mức scale 100%.
 pub const BASE_MSG_FONT_PX: f32 = 14.0;
@@ -212,12 +225,55 @@ pub fn light_palette() -> Palette {
     }
 }
 
+/// Màu nền đặc gốc phía dưới lớp ảnh nền ứng dụng.
+#[inline]
+pub fn base_bg(theme: &str) -> Hsla {
+    if is_light_theme(theme) {
+        hex(0xf4f4f2)
+    } else {
+        hex(0x070a10)
+    }
+}
+
+/// Làm bán trong suốt các lớp nền chính để ảnh nền ứng dụng hiện xuyên suốt mà vẫn giữ rõ chữ.
+fn apply_wallpaper_translucency(mut p: Palette) -> Palette {
+    if p.is_dark {
+        p.bg = hexa(0x070a10, 0.30);
+        p.bg2 = hexa(0x0b0f17, 0.68);
+        p.rail = hexa(0x07090f, 0.76);
+        p.chat_bg = hexa(0x080c13, 0.34);
+        p.pinned_bg = hexa(0x101724, 0.76);
+        p.composer_bg = hexa(0x121927, 0.78);
+        p.surface = hexa(0x111622, 0.90);
+        p.surface2 = hexa(0x161d2b, 0.90);
+        p.surface3 = hexa(0x1e283b, 0.92);
+        p.mine = hexa(0x173e73, 0.90);
+    } else {
+        p.bg = hexa(0xf4f4f2, 0.28);
+        p.bg2 = hexa(0xffffff, 0.72);
+        p.rail = hexa(0x0068ff, 0.80);
+        p.chat_bg = hexa(0xecebe7, 0.34);
+        p.pinned_bg = hexa(0xf1f5f9, 0.78);
+        p.composer_bg = hexa(0xffffff, 0.80);
+        p.surface = hexa(0xffffff, 0.92);
+        p.surface2 = hexa(0xf4f4f2, 0.90);
+        p.surface3 = hexa(0xe8e8e5, 0.92);
+        p.mine = hexa(0xe5f1ff, 0.92);
+    }
+    p
+}
+
 /// Trả về bảng màu ứng với `shell_settings.theme` (`"light"` | `"dark"` | `"system"`).
 pub fn palette(theme: &str) -> Palette {
-    if is_light_theme(theme) {
+    let base = if is_light_theme(theme) {
         light_palette()
     } else {
         dark_palette()
+    };
+    if is_wallpaper_active() {
+        apply_wallpaper_translucency(base)
+    } else {
+        base
     }
 }
 
@@ -322,5 +378,13 @@ mod tests {
         assert!((opaque.a - 1.0).abs() < 1e-4);
         let soft = hexa(0x0b7cff, 0.16);
         assert!((soft.a - 0.16).abs() < 1e-4);
+    }
+
+    #[test]
+    fn apply_wallpaper_translucency_lowers_panel_alpha() {
+        let d = apply_wallpaper_translucency(dark_palette());
+        assert!(d.bg.a < 0.5 && d.chat_bg.a < 0.5 && d.bg2.a < 0.8 && d.rail.a < 0.9);
+        let l = apply_wallpaper_translucency(light_palette());
+        assert!(l.bg.a < 0.5 && l.chat_bg.a < 0.5 && l.bg2.a < 0.8 && l.rail.a < 0.9);
     }
 }

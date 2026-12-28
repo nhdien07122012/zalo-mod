@@ -7,7 +7,7 @@ members = [
 
 [package]
 name = "zalux-r"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2021"
 description = "Zalo Desktop - native Rust GPU-accelerated client for Zalo"
 license = "GPL-3.0-only"

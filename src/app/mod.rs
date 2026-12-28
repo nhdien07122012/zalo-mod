@@ -646,6 +646,154 @@ pub fn is_openable_local(path: &str) -> bool {
     !path.trim().is_empty() && Path::new(path.trim()).exists()
 }
 
+/// Nạp/làm mới ảnh nền ứng dụng trên luồng nền Tokio với bộ thông số blur + grain chỉ định.
+pub fn reload_wallpaper_with_params(
+    store: gpui::Entity<AppStore>,
+    path: String,
+    blur: u8,
+    grain: u8,
+    cx: &mut gpui::App,
+) {
+    let gen = store.update(cx, |s, cx| {
+        s.wallpaper_gen = s.wallpaper_gen.wrapping_add(1);
+        if path.trim().is_empty() {
+            s.wallpaper_image = None;
+            s.wallpaper_loading = false;
+            crate::ui::theme::set_wallpaper_active(false);
+        } else {
+            s.wallpaper_loading = true;
+        }
+        cx.notify();
+        s.wallpaper_gen
+    });
+
+    if path.trim().is_empty() {
+        let _ = spawn_bg(async {
+            crate::system::wallpaper::clear_source_cache();
+        });
+        return;
+    }
+
+    cx.spawn(async move |cx: &mut gpui::AsyncApp| {
+        let img = spawn_bg(async move {
+            tokio::task::spawn_blocking(move || {
+                crate::system::wallpaper::render_wallpaper(&path, blur, grain)
+            })
+            .await
+            .ok()
+            .flatten()
+        })
+        .await
+        .ok()
+        .flatten();
+
+        let _ = store.update(cx, |s, cx| {
+            if s.wallpaper_gen != gen {
+                return;
+            }
+            s.wallpaper_loading = false;
+            s.wallpaper_image = img;
+            crate::ui::theme::set_wallpaper_active(s.wallpaper_image.is_some());
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
+/// Nạp lại ảnh nền theo cấu hình đang lưu trong `shell_settings`.
+pub fn reload_wallpaper_now(store: gpui::Entity<AppStore>, cx: &mut gpui::App) {
+    let (path, blur, grain) = {
+        let s = store.read(cx);
+        (
+            s.shell_settings.wallpaper_path.clone(),
+            s.shell_settings.wallpaper_blur,
+            s.shell_settings.wallpaper_grain,
+        )
+    };
+    reload_wallpaper_with_params(store, path, blur, grain, cx);
+}
+
+/// Mở hộp thoại chọn tệp ảnh nền, import vào `<data_dir>/wallpapers/` và áp dụng toàn app.
+pub fn pick_wallpaper_now(store: gpui::Entity<AppStore>, cx: &mut gpui::App) {
+    let lang = store.read(cx).lang();
+    let title = crate::i18n::t(lang, "Chọn ảnh nền ứng dụng", "Choose app wallpaper");
+    cx.spawn(async move |cx: &mut gpui::AsyncApp| {
+        let picked = spawn_bg(async move { pick_files_native(title, true, false).await })
+            .await
+            .ok()
+            .and_then(|v| v.into_iter().next());
+        let Some(src_path) = picked else {
+            return;
+        };
+
+        let _ = store.update(cx, |s, cx| {
+            s.wallpaper_loading = true;
+            cx.notify();
+        });
+
+        let imported: Result<String, String> = spawn_bg(async move {
+            tokio::task::spawn_blocking(move || {
+                crate::system::wallpaper::import_wallpaper_file(Path::new(&src_path))
+            })
+            .await
+            .map_err(|e| format!("Lỗi tác vụ nền: {e}"))
+            .and_then(|r| r)
+        })
+        .await
+        .map_err(|e| format!("Lỗi tác vụ nền: {e}"))
+        .and_then(|r| r);
+
+        match imported {
+            Ok(file_name) => {
+                let next = crate::system::SystemManager::update_shell_settings(serde_json::json!({
+                    "wallpaper_path": file_name,
+                }));
+                let _ = store.update(cx, |s, cx| {
+                    s.shell_settings = next;
+                    s.show_toast(
+                        crate::i18n::t(
+                            s.lang(),
+                            "Đã áp dụng ảnh nền ứng dụng",
+                            "App wallpaper applied",
+                        ),
+                        false,
+                        cx,
+                    );
+                });
+                let _ = cx.update(|cx| {
+                    reload_wallpaper_now(store.clone(), cx);
+                });
+            }
+            Err(err) => {
+                let _ = store.update(cx, |s, cx| {
+                    s.wallpaper_loading = false;
+                    s.show_toast(err, true, cx);
+                });
+            }
+        }
+    })
+    .detach();
+}
+
+/// Xoá ảnh nền hiện tại và khôi phục nền mặc định của theme.
+pub fn clear_wallpaper_now(store: gpui::Entity<AppStore>, cx: &mut gpui::App) {
+    let next = crate::system::SystemManager::update_shell_settings(serde_json::json!({
+        "wallpaper_path": "",
+    }));
+    store.update(cx, |s, cx| {
+        s.shell_settings = next;
+        s.wallpaper_gen = s.wallpaper_gen.wrapping_add(1);
+        s.wallpaper_image = None;
+        s.wallpaper_preview_opacity = None;
+        s.wallpaper_loading = false;
+        crate::ui::theme::set_wallpaper_active(false);
+        cx.notify();
+    });
+    let _ = spawn_bg(async {
+        crate::system::wallpaper::remove_wallpaper_files();
+    });
+}
+
 #[cfg(test)]
 mod clipboard_tests {
     use super::extract_win_cf_html;

@@ -2,12 +2,13 @@
 //! Chung · Riêng tư · Âm thanh · Phản hồi nhanh · Hệ thống) + modal Đồng bộ lịch sử.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, AsyncApp, Context, ElementId, Entity, FontWeight, ImageSource, ObjectFit,
-    Render, SharedString, Subscription, Window, div, img, px, relative,
+    Render, RenderImage, SharedString, Subscription, Window, div, img, px, relative,
 };
 use gpui_component::Sizable as _;
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -582,6 +583,14 @@ pub struct SettingsModalView {
     font_scale_slider: Entity<SliderState>,
     preview_scale_pct: Option<u16>,
     last_synced_scale_pct: u16,
+    wp_opacity_slider: Entity<SliderState>,
+    wp_blur_slider: Entity<SliderState>,
+    wp_grain_slider: Entity<SliderState>,
+    preview_wp_opacity: Option<u8>,
+    preview_wp_blur: Option<u8>,
+    preview_wp_grain: Option<u8>,
+    last_synced_wp: (u8, u8, u8),
+    wp_debounce_seq: u64,
     last_lang: Lang,
     _subs: Vec<Subscription>,
 }
@@ -590,9 +599,15 @@ impl SettingsModalView {
     pub fn new(store: Entity<AppStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         sound::prepare(&sound::sounds_dir());
 
-        let (lang, initial_scale_pct) = {
+        let (lang, initial_scale_pct, init_wp_op, init_wp_blur, init_wp_grain) = {
             let s = store.read(cx);
-            (s.lang(), s.shell_settings.font_scale_pct())
+            (
+                s.lang(),
+                s.shell_settings.font_scale_pct(),
+                s.shell_settings.wallpaper_opacity,
+                s.shell_settings.wallpaper_blur,
+                s.shell_settings.wallpaper_grain,
+            )
         };
         let font_scale_slider = cx.new(|_| {
             SliderState::new()
@@ -600,6 +615,27 @@ impl SettingsModalView {
                 .max(window_state::FONT_SCALE_MAX_PCT as f32)
                 .step(window_state::FONT_SCALE_STEP_PCT as f32)
                 .default_value(initial_scale_pct as f32)
+        });
+        let wp_opacity_slider = cx.new(|_| {
+            SliderState::new()
+                .min(window_state::WALLPAPER_OPACITY_MIN as f32)
+                .max(window_state::WALLPAPER_OPACITY_MAX as f32)
+                .step(5.0)
+                .default_value(init_wp_op as f32)
+        });
+        let wp_blur_slider = cx.new(|_| {
+            SliderState::new()
+                .min(window_state::WALLPAPER_BLUR_MIN as f32)
+                .max(window_state::WALLPAPER_BLUR_MAX as f32)
+                .step(1.0)
+                .default_value(init_wp_blur as f32)
+        });
+        let wp_grain_slider = cx.new(|_| {
+            SliderState::new()
+                .min(window_state::WALLPAPER_GRAIN_MIN as f32)
+                .max(window_state::WALLPAPER_GRAIN_MAX as f32)
+                .step(2.0)
+                .default_value(init_wp_grain as f32)
         });
         let pin_input = cx.new(|cx| {
             InputState::new(window, cx)
@@ -680,6 +716,106 @@ impl SettingsModalView {
                 }
             },
         ));
+        subs.push(cx.subscribe_in(
+            &wp_opacity_slider,
+            window,
+            |this, _, ev: &SliderEvent, window, cx| match ev {
+                SliderEvent::Change(val) => {
+                    let op = (val.end().round() as u8).clamp(
+                        window_state::WALLPAPER_OPACITY_MIN,
+                        window_state::WALLPAPER_OPACITY_MAX,
+                    );
+                    this.preview_wp_opacity = Some(op);
+                    this.store.update(cx, |s, cx| {
+                        s.wallpaper_preview_opacity = Some(op);
+                        cx.notify();
+                    });
+                    cx.notify();
+                }
+                SliderEvent::Release(val) => {
+                    let op = (val.end().round() as u8).clamp(
+                        window_state::WALLPAPER_OPACITY_MIN,
+                        window_state::WALLPAPER_OPACITY_MAX,
+                    );
+                    this.preview_wp_opacity = None;
+                    this.last_synced_wp.0 = op;
+                    this.store.update(cx, |s, _| {
+                        s.wallpaper_preview_opacity = None;
+                    });
+                    apply_shell_patch(
+                        &this.store,
+                        json!({ "wallpaper_opacity": op }),
+                        Some(window),
+                        cx,
+                    );
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &wp_blur_slider,
+            window,
+            |this, _, ev: &SliderEvent, window, cx| match ev {
+                SliderEvent::Change(val) => {
+                    let blur = (val.end().round() as u8).clamp(
+                        window_state::WALLPAPER_BLUR_MIN,
+                        window_state::WALLPAPER_BLUR_MAX,
+                    );
+                    this.preview_wp_blur = Some(blur);
+                    this.schedule_wallpaper_preview(cx);
+                    cx.notify();
+                }
+                SliderEvent::Release(val) => {
+                    let blur = (val.end().round() as u8).clamp(
+                        window_state::WALLPAPER_BLUR_MIN,
+                        window_state::WALLPAPER_BLUR_MAX,
+                    );
+                    this.preview_wp_blur = None;
+                    this.last_synced_wp.1 = blur;
+                    this.wp_debounce_seq = this.wp_debounce_seq.wrapping_add(1);
+                    apply_shell_patch(
+                        &this.store,
+                        json!({ "wallpaper_blur": blur }),
+                        Some(window),
+                        cx,
+                    );
+                    crate::app::reload_wallpaper_now(this.store.clone(), cx);
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &wp_grain_slider,
+            window,
+            |this, _, ev: &SliderEvent, window, cx| match ev {
+                SliderEvent::Change(val) => {
+                    let grain = (val.end().round() as u8).clamp(
+                        window_state::WALLPAPER_GRAIN_MIN,
+                        window_state::WALLPAPER_GRAIN_MAX,
+                    );
+                    this.preview_wp_grain = Some(grain);
+                    this.schedule_wallpaper_preview(cx);
+                    cx.notify();
+                }
+                SliderEvent::Release(val) => {
+                    let grain = (val.end().round() as u8).clamp(
+                        window_state::WALLPAPER_GRAIN_MIN,
+                        window_state::WALLPAPER_GRAIN_MAX,
+                    );
+                    this.preview_wp_grain = None;
+                    this.last_synced_wp.2 = grain;
+                    this.wp_debounce_seq = this.wp_debounce_seq.wrapping_add(1);
+                    apply_shell_patch(
+                        &this.store,
+                        json!({ "wallpaper_grain": grain }),
+                        Some(window),
+                        cx,
+                    );
+                    crate::app::reload_wallpaper_now(this.store.clone(), cx);
+                    cx.notify();
+                }
+            },
+        ));
 
         Self {
             store,
@@ -695,18 +831,58 @@ impl SettingsModalView {
             font_scale_slider,
             preview_scale_pct: None,
             last_synced_scale_pct: initial_scale_pct,
+            wp_opacity_slider,
+            wp_blur_slider,
+            wp_grain_slider,
+            preview_wp_opacity: None,
+            preview_wp_blur: None,
+            preview_wp_grain: None,
+            last_synced_wp: (init_wp_op, init_wp_blur, init_wp_grain),
+            wp_debounce_seq: 0,
             last_lang: lang,
             _subs: subs,
         }
+    }
+
+    fn schedule_wallpaper_preview(&mut self, cx: &mut Context<Self>) {
+        self.wp_debounce_seq = self.wp_debounce_seq.wrapping_add(1);
+        let seq = self.wp_debounce_seq;
+        cx.spawn(async move |this, cx: &mut AsyncApp| {
+            cx.background_executor().timer(Duration::from_millis(90)).await;
+            let _ = this.update(cx, |view, cx| {
+                if view.wp_debounce_seq != seq {
+                    return;
+                }
+                let (path, blur_cfg, grain_cfg) = {
+                    let s = view.store.read(cx);
+                    (
+                        s.shell_settings.wallpaper_path.clone(),
+                        s.shell_settings.wallpaper_blur,
+                        s.shell_settings.wallpaper_grain,
+                    )
+                };
+                if path.is_empty() {
+                    return;
+                }
+                let blur = view.preview_wp_blur.unwrap_or(blur_cfg);
+                let grain = view.preview_wp_grain.unwrap_or(grain_cfg);
+                crate::app::reload_wallpaper_with_params(view.store.clone(), path, blur, grain, cx);
+            });
+        })
+        .detach();
     }
 
     fn close(&mut self, cx: &mut Context<Self>) {
         sound::stop_preview();
         self.playing_file = None;
         self.editing_qr_idx = None;
+        self.preview_wp_opacity = None;
+        self.preview_wp_blur = None;
+        self.preview_wp_grain = None;
         self.store.update(cx, |s, cx| {
             s.settings_open = false;
             s.settings_target_tab = None;
+            s.wallpaper_preview_opacity = None;
             cx.notify();
         });
     }
@@ -1077,6 +1253,344 @@ impl SettingsModalView {
             .into_any_element()
     }
 
+    fn render_wallpaper_card(
+        &self,
+        lang: Lang,
+        cfg: &window_state::ShellSettings,
+        wallpaper_image: Option<Arc<RenderImage>>,
+        wallpaper_loading: bool,
+        pal: Palette,
+    ) -> AnyElement {
+        let has_wp = !cfg.wallpaper_path.is_empty();
+        let display_op = self.preview_wp_opacity.unwrap_or(cfg.wallpaper_opacity);
+        let display_blur = self.preview_wp_blur.unwrap_or(cfg.wallpaper_blur);
+        let display_grain = self.preview_wp_grain.unwrap_or(cfg.wallpaper_grain);
+        let is_default_fx = display_op == window_state::WALLPAPER_OPACITY_DEFAULT
+            && display_blur == window_state::WALLPAPER_BLUR_DEFAULT
+            && display_grain == window_state::WALLPAPER_GRAIN_DEFAULT;
+
+        let st_pick = self.store.clone();
+        let st_pick_box = self.store.clone();
+        let st_clear = self.store.clone();
+        let st_reset = self.store.clone();
+        let sl_op_rst = self.wp_opacity_slider.clone();
+        let sl_blur_rst = self.wp_blur_slider.clone();
+        let sl_grain_rst = self.wp_grain_slider.clone();
+
+        let mut header_actions = div().flex().items_center().gap(spx(6.0)).flex_shrink_0();
+        if has_wp {
+            header_actions = header_actions.child(
+                div()
+                    .id("set-wp-clear")
+                    .px(spx(9.0))
+                    .py(spx(5.0))
+                    .rounded(px(8.0))
+                    .bg(pal.surface2)
+                    .border_1()
+                    .border_color(pal.border)
+                    .text_size(fpx(11.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(pal.danger)
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(pal.surface3))
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        crate::app::clear_wallpaper_now(st_clear.clone(), cx);
+                    })
+                    .child(t(lang, "Xoá nền", "Remove")),
+            );
+        }
+        header_actions = header_actions.child(
+            div()
+                .id("set-wp-pick")
+                .px(spx(10.0))
+                .py(spx(5.0))
+                .rounded(px(8.0))
+                .bg(pal.accent_soft)
+                .border_1()
+                .border_color(pal.accent)
+                .text_size(fpx(11.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(pal.accent_fg)
+                .cursor_pointer()
+                .hover(move |s| s.opacity(0.9))
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    crate::app::pick_wallpaper_now(st_pick.clone(), cx);
+                })
+                .child(t(lang, "Chọn ảnh…", "Choose image…")),
+        );
+
+        let preview_box = if let Some(wp_img) = wallpaper_image {
+            let base = crate::ui::theme::base_bg(&cfg.theme);
+            let alpha = display_op.clamp(
+                window_state::WALLPAPER_OPACITY_MIN,
+                window_state::WALLPAPER_OPACITY_MAX,
+            ) as f32
+                / 100.0;
+            div()
+                .relative()
+                .w_full()
+                .h(spx(110.0))
+                .rounded(px(10.0))
+                .overflow_hidden()
+                .bg(base)
+                .border_1()
+                .border_color(pal.border_strong)
+                .child(
+                    img(ImageSource::Render(wp_img))
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .opacity(alpha),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .bottom_0()
+                        .flex()
+                        .child(
+                            div()
+                                .w(spx(92.0))
+                                .h_full()
+                                .bg(pal.bg2)
+                                .border_r_1()
+                                .border_color(pal.border)
+                                .p(spx(8.0))
+                                .flex()
+                                .flex_col()
+                                .gap(spx(5.0))
+                                .child(div().h(spx(7.0)).w(px(58.0)).rounded(px(4.0)).bg(pal.surface3))
+                                .child(div().h(spx(7.0)).w(px(44.0)).rounded(px(4.0)).bg(pal.surface2)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .h_full()
+                                .bg(pal.chat_bg)
+                                .p(spx(10.0))
+                                .flex()
+                                .flex_col()
+                                .justify_between()
+                                .child(
+                                    div()
+                                        .self_start()
+                                        .px(spx(9.0))
+                                        .py(spx(4.0))
+                                        .rounded(px(9.0))
+                                        .bg(pal.surface)
+                                        .border_1()
+                                        .border_color(pal.border)
+                                        .text_size(fpx(11.0))
+                                        .text_color(pal.text)
+                                        .child(t(lang, "Tin nhắn mẫu", "Sample message")),
+                                )
+                                .child(
+                                    div()
+                                        .self_end()
+                                        .px(spx(9.0))
+                                        .py(spx(4.0))
+                                        .rounded(px(9.0))
+                                        .bg(pal.mine)
+                                        .border_1()
+                                        .border_color(pal.mine_border)
+                                        .text_size(fpx(11.0))
+                                        .text_color(pal.text)
+                                        .child(if wallpaper_loading {
+                                            t(lang, "Đang xử lý…", "Processing…")
+                                        } else {
+                                            t(lang, "Xem trước nền", "Wallpaper preview")
+                                        }),
+                                ),
+                        ),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .id("set-wp-empty-pick")
+                .w_full()
+                .h(spx(74.0))
+                .rounded(px(10.0))
+                .bg(pal.surface2)
+                .border_1()
+                .border_color(pal.border)
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(spx(8.0))
+                .cursor_pointer()
+                .hover(move |s| s.bg(pal.surface3))
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    crate::app::pick_wallpaper_now(st_pick_box.clone(), cx);
+                })
+                .child(icon(IconKind::Image, 16.0, pal.muted))
+                .child(
+                    div()
+                        .text_size(fpx(12.0))
+                        .text_color(pal.muted)
+                        .child(if wallpaper_loading {
+                            t(lang, "Đang tải ảnh nền…", "Loading wallpaper…")
+                        } else {
+                            t(
+                                lang,
+                                "Chưa chọn ảnh nền · Đang dùng nền mặc định",
+                                "No wallpaper · Using default theme background",
+                            )
+                        }),
+                )
+                .into_any_element()
+        };
+
+        let slider_row = |label: &'static str, badge: String, slider: &Entity<SliderState>| {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .text_size(fpx(12.0))
+                                .text_color(pal.text2)
+                                .child(label),
+                        )
+                        .child(
+                            div()
+                                .px(spx(7.0))
+                                .py(px(1.5))
+                                .rounded(px(6.0))
+                                .bg(pal.surface2)
+                                .border_1()
+                                .border_color(pal.border)
+                                .text_size(fpx(11.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(pal.text)
+                                .child(badge),
+                        ),
+                )
+                .child(Slider::new(slider).horizontal())
+        };
+
+        let mut card = div()
+            .p(spx(12.0))
+            .rounded(px(12.0))
+            .bg(pal.surface)
+            .border_1()
+            .border_color(pal.border)
+            .flex()
+            .flex_col()
+            .gap(spx(10.0))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(spx(8.0))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(spx(8.0))
+                            .min_w_0()
+                            .child(icon(IconKind::Image, 15.0, pal.accent_fg))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(1.0))
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_size(fpx(13.0))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(pal.text)
+                                            .child(t(lang, "Ảnh nền ứng dụng", "App wallpaper")),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(fpx(11.0))
+                                            .text_color(pal.muted)
+                                            .child(t(
+                                                lang,
+                                                "Phủ toàn bộ giao diện (PNG, JPG, WebP)",
+                                                "Full-app background (PNG, JPG, WebP)",
+                                            )),
+                                    ),
+                            ),
+                    )
+                    .child(header_actions),
+            )
+            .child(preview_box);
+
+        if has_wp {
+            card = card
+                .child(slider_row(
+                    t(lang, "Độ mờ / Hiển thị ảnh nền", "Wallpaper opacity"),
+                    format!("{display_op}%"),
+                    &self.wp_opacity_slider,
+                ))
+                .child(slider_row(
+                    t(lang, "Độ blur", "Blur radius"),
+                    format!("{display_blur} px"),
+                    &self.wp_blur_slider,
+                ))
+                .child(slider_row(
+                    t(lang, "Nhiễu hạt (Film grain)", "Film grain"),
+                    format!("{display_grain}%"),
+                    &self.wp_grain_slider,
+                ));
+            if !is_default_fx {
+                card = card.child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .child(
+                            div()
+                                .id("set-wp-reset-fx")
+                                .px(spx(9.0))
+                                .py(spx(4.0))
+                                .rounded(px(7.0))
+                                .bg(pal.surface2)
+                                .border_1()
+                                .border_color(pal.border)
+                                .text_size(fpx(11.5))
+                                .text_color(pal.text2)
+                                .cursor_pointer()
+                                .hover(move |s| s.bg(pal.surface3).text_color(pal.text))
+                                .on_click(move |_, window, cx| {
+                                    let op = window_state::WALLPAPER_OPACITY_DEFAULT;
+                                    let bl = window_state::WALLPAPER_BLUR_DEFAULT;
+                                    let gr = window_state::WALLPAPER_GRAIN_DEFAULT;
+                                    apply_shell_patch(
+                                        &st_reset,
+                                        json!({
+                                            "wallpaper_opacity": op,
+                                            "wallpaper_blur": bl,
+                                            "wallpaper_grain": gr,
+                                        }),
+                                        Some(window),
+                                        cx,
+                                    );
+                                    sl_op_rst.update(cx, |st, cx| st.set_value(op as f32, window, cx));
+                                    sl_blur_rst.update(cx, |st, cx| st.set_value(bl as f32, window, cx));
+                                    sl_grain_rst.update(cx, |st, cx| st.set_value(gr as f32, window, cx));
+                                    crate::app::reload_wallpaper_now(st_reset.clone(), cx);
+                                })
+                                .child(t(lang, "Mặc định hiệu ứng", "Reset effects")),
+                        ),
+                );
+            }
+        }
+
+        card.into_any_element()
+    }
+
     // -----------------------------------------------------------------------
     // Tab 1: Chung (General)
     // -----------------------------------------------------------------------
@@ -1085,6 +1599,8 @@ impl SettingsModalView {
         &self,
         lang: Lang,
         cfg: &window_state::ShellSettings,
+        wallpaper_image: Option<Arc<RenderImage>>,
+        wallpaper_loading: bool,
         pal: Palette,
     ) -> AnyElement {
         let cur_lang = lang.code();
@@ -1214,6 +1730,14 @@ impl SettingsModalView {
                 display_scale_pct,
                 saved_scale_pct,
                 preview_msg_px,
+                pal,
+            ))
+            // 4. Ảnh nền toàn bộ ứng dụng (Opacity + Blur + Film Grain)
+            .child(self.render_wallpaper_card(
+                lang,
+                cfg,
+                wallpaper_image,
+                wallpaper_loading,
                 pal,
             ))
             .child(
@@ -3196,7 +3720,7 @@ impl SettingsModalView {
 
 impl Render for SettingsModalView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (is_open, target_tab, lang, cfg, hidden_pin_count, update_state) = {
+        let (is_open, target_tab, lang, cfg, hidden_pin_count, update_state, wallpaper_image, wallpaper_loading) = {
             let s = self.store.read(cx);
             (
                 s.settings_open,
@@ -3205,11 +3729,16 @@ impl Render for SettingsModalView {
                 s.shell_settings.clone(),
                 s.hidden_pin_count(),
                 s.update_state.clone(),
+                s.wallpaper_image.clone(),
+                s.wallpaper_loading,
             )
         };
         if !is_open {
             self.was_open = false;
             self.preview_scale_pct = None;
+            self.preview_wp_opacity = None;
+            self.preview_wp_blur = None;
+            self.preview_wp_grain = None;
             return div().into_any_element();
         }
         let cfg_scale_pct = cfg.font_scale_pct();
@@ -3223,6 +3752,27 @@ impl Render for SettingsModalView {
             self.last_synced_scale_pct = cfg_scale_pct;
             self.font_scale_slider.update(cx, |st, cx| {
                 st.set_value(cfg_scale_pct as f32, window, cx);
+            });
+        }
+        let cfg_wp = (
+            cfg.wallpaper_opacity,
+            cfg.wallpaper_blur,
+            cfg.wallpaper_grain,
+        );
+        if self.last_synced_wp != cfg_wp
+            && self.preview_wp_opacity.is_none()
+            && self.preview_wp_blur.is_none()
+            && self.preview_wp_grain.is_none()
+        {
+            self.last_synced_wp = cfg_wp;
+            self.wp_opacity_slider.update(cx, |st, cx| {
+                st.set_value(cfg_wp.0 as f32, window, cx);
+            });
+            self.wp_blur_slider.update(cx, |st, cx| {
+                st.set_value(cfg_wp.1 as f32, window, cx);
+            });
+            self.wp_grain_slider.update(cx, |st, cx| {
+                st.set_value(cfg_wp.2 as f32, window, cx);
             });
         }
         if self.last_lang != lang {
@@ -3425,7 +3975,9 @@ impl Render for SettingsModalView {
         }
 
         let body: AnyElement = match self.tab {
-            SettingsTab::General => self.render_general_tab(lang, &cfg, pal),
+            SettingsTab::General => {
+                self.render_general_tab(lang, &cfg, wallpaper_image, wallpaper_loading, pal)
+            }
             SettingsTab::Privacy => {
                 self.render_privacy_tab(lang, &cfg, hidden_pin_count, pal, cx)
             }

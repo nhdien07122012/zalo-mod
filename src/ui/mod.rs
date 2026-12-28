@@ -28,14 +28,15 @@ pub mod contact_manager;
 pub mod storage_modal;
 pub mod theme;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, AppContext, BoxShadow, Context, Entity,
-    FocusHandle, Focusable, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div,
-    ease_out_quint, point, px, size,
+    FocusHandle, Focusable, FontWeight, ImageSource, InteractiveElement, IntoElement, KeyDownEvent,
+    MouseButton, ObjectFit, ParentElement, Render, RenderImage, StatefulInteractiveElement, Styled,
+    StyledImage, Subscription, Window, div, ease_out_quint, img, point, px, size,
 };
 
 use crate::app::{AppEvent, AppStore, chat_actions, updater_actions};
@@ -206,15 +207,19 @@ impl RootShell {
             }
         }));
 
-        let (initial_theme, initial_font_size) = {
+        let (initial_theme, initial_font_size, has_wallpaper) = {
             let s = store.read(cx);
             (
                 s.shell_settings.theme.clone(),
                 s.shell_settings.font_size.clone(),
+                !s.shell_settings.wallpaper_path.is_empty(),
             )
         };
         theme::set_ui_scale(&initial_font_size);
         theme::sync_gpui_component_theme(&initial_theme, Some(window), cx);
+        if has_wallpaper {
+            crate::app::reload_wallpaper_now(store.clone(), cx);
+        }
 
         Self {
             store,
@@ -718,7 +723,20 @@ impl Render for RootShell {
             window.set_window_title(&title);
         }
 
+        let (wallpaper_image, effective_wp_opacity) = {
+            let s = self.store.read(cx);
+            (
+                s.wallpaper_image.clone(),
+                s.wallpaper_preview_opacity.unwrap_or(s.shell_settings.wallpaper_opacity),
+            )
+        };
+
         let pal = theme::palette(&theme_name);
+        let root_base_bg = if wallpaper_image.is_some() {
+            theme::base_bg(&theme_name)
+        } else {
+            pal.bg
+        };
 
         // Ưu tiên tuyệt đối bộ font màu `sbix` "Zalo Emoji" tổng hợp từ sprite Zalo
         // (mọi emoji gõ nhanh `:D`, `:)`, `:))` trong ô nhập dưới đều lên đúng bộ Zalo).
@@ -741,8 +759,13 @@ impl Render for RootShell {
                 .on_key_down(cx.listener(Self::on_key_down))
                 .relative()
                 .size_full()
-                .bg(pal.bg)
-                .text_color(pal.text)
+                .bg(root_base_bg)
+                .text_color(pal.text);
+            if let Some(wp) = render_wallpaper_backdrop(wallpaper_image.clone(), effective_wp_opacity)
+            {
+                login_root = login_root.child(wp);
+            }
+            login_root = login_root
                 .child(login::render_login(&self.store, window, cx))
                 .when(!toast.is_empty(), |d| {
                     d.child(common::toast_banner(&toast, toast_error, pal))
@@ -800,10 +823,13 @@ impl Render for RootShell {
             .flex_col()
             .size_full()
             .overflow_hidden()
-            .bg(pal.bg)
+            .bg(root_base_bg)
             .text_color(pal.text);
         root.text_style().font_fallbacks = Some(emoji_fallbacks);
 
+        if let Some(wp) = render_wallpaper_backdrop(wallpaper_image, effective_wp_opacity) {
+            root = root.child(wp);
+        }
         if let Some(bar) = call_bar {
             root = root.child(bar);
         }
@@ -1067,4 +1093,34 @@ impl Render for RootShell {
 
         root.into_any_element()
     }
+}
+
+fn render_wallpaper_backdrop(
+    wallpaper_image: Option<Arc<RenderImage>>,
+    opacity_pct: u8,
+) -> Option<AnyElement> {
+    let img_arc = wallpaper_image?;
+    let alpha = opacity_pct.clamp(
+        crate::system::window_state::WALLPAPER_OPACITY_MIN,
+        crate::system::window_state::WALLPAPER_OPACITY_MAX,
+    ) as f32
+        / 100.0;
+    Some(
+        div()
+            .id("zalux-app-wallpaper")
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .size_full()
+            .overflow_hidden()
+            .child(
+                img(ImageSource::Render(img_arc))
+                    .size_full()
+                    .object_fit(ObjectFit::Cover)
+                    .opacity(alpha),
+            )
+            .into_any_element(),
+    )
 }

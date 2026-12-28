@@ -5,8 +5,9 @@
 //! gallery lightbox, thống kê unread, quản lý toast).
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
-use gpui::{Context, EventEmitter};
+use gpui::{Context, EventEmitter, RenderImage};
 use serde_json::Value;
 
 use crate::api;
@@ -241,6 +242,12 @@ pub struct AppStore {
     pub global_msg_search_hits: Vec<(String, api::Message)>,
     pub global_msg_search_limit: usize,
     pub media_cache_rev: u64,
+
+    // --- Ảnh nền ứng dụng (Wallpaper) ---
+    pub wallpaper_image: Option<Arc<RenderImage>>,
+    pub wallpaper_gen: u64,
+    pub wallpaper_loading: bool,
+    pub wallpaper_preview_opacity: Option<u8>,
 }
 
 impl EventEmitter<AppEvent> for AppStore {}
@@ -455,6 +462,10 @@ impl AppStore {
             global_msg_search_hits: Vec::new(),
             global_msg_search_limit: 20,
             media_cache_rev: 0,
+            wallpaper_image: None,
+            wallpaper_gen: 0,
+            wallpaper_loading: false,
+            wallpaper_preview_opacity: None,
         }
     }
 

@@ -94,6 +94,16 @@ pub const FONT_SCALE_MAX_PCT: u16 = 250;
 pub const FONT_SCALE_STEP_PCT: u16 = 5;
 pub const FONT_SCALE_DEFAULT_PCT: u16 = 100;
 
+pub const WALLPAPER_OPACITY_MIN: u8 = 10;
+pub const WALLPAPER_OPACITY_MAX: u8 = 100;
+pub const WALLPAPER_OPACITY_DEFAULT: u8 = 60;
+pub const WALLPAPER_BLUR_MIN: u8 = 0;
+pub const WALLPAPER_BLUR_MAX: u8 = 24;
+pub const WALLPAPER_BLUR_DEFAULT: u8 = 4;
+pub const WALLPAPER_GRAIN_MIN: u8 = 0;
+pub const WALLPAPER_GRAIN_MAX: u8 = 100;
+pub const WALLPAPER_GRAIN_DEFAULT: u8 = 12;
+
 /// Chuyển chuỗi cấu hình `font_size` (`"100%"`, `"150"`, hoặc giá trị cũ `"sm"` | `"md"` | `"lg"`)
 /// thành phần trăm hợp lệ trong `FONT_SCALE_MIN_PCT..=FONT_SCALE_MAX_PCT`.
 pub fn parse_font_scale_pct(raw: &str) -> Option<u16> {
@@ -200,6 +210,14 @@ pub struct ShellSettings {
     pub quick_react_bar: Vec<String>,
     /// Thư mục tải xuống mặc định do người dùng chọn (rỗng = tự nhận diện thư mục Downloads của OS).
     pub download_dir: String,
+    /// Tên file ảnh nền ứng dụng trong `<data_dir>/wallpapers/` (rỗng = tắt ảnh nền).
+    pub wallpaper_path: String,
+    /// Độ mờ / hiển thị ảnh nền (`10..=100`, mặc định `60`).
+    pub wallpaper_opacity: u8,
+    /// Độ blur ảnh nền (`0..=24`, mặc định `4`).
+    pub wallpaper_blur: u8,
+    /// Độ nhiễu hạt film grain (`0..=100`, mặc định `12`).
+    pub wallpaper_grain: u8,
 }
 
 pub fn default_quick_react_bar() -> Vec<String> {
@@ -270,6 +288,10 @@ impl Default for ShellSettings {
             quick_react_default: "/-heart".to_string(),
             quick_react_bar: default_quick_react_bar(),
             download_dir: String::new(),
+            wallpaper_path: String::new(),
+            wallpaper_opacity: WALLPAPER_OPACITY_DEFAULT,
+            wallpaper_blur: WALLPAPER_BLUR_DEFAULT,
+            wallpaper_grain: WALLPAPER_GRAIN_DEFAULT,
         }
     }
 }
@@ -434,6 +456,42 @@ impl ShellSettings {
                         }
                     }
                 }
+                "wallpaper_path" => {
+                    if let Some(s) = v.as_str() {
+                        out.wallpaper_path = if s.trim().is_empty() {
+                            String::new()
+                        } else {
+                            sanitize_wallpaper_name(s)
+                        };
+                    }
+                }
+                "wallpaper_opacity" => {
+                    if let Some(n) = v.as_u64() {
+                        if let Ok(val) = u8::try_from(n) {
+                            if (WALLPAPER_OPACITY_MIN..=WALLPAPER_OPACITY_MAX).contains(&val) {
+                                out.wallpaper_opacity = val;
+                            }
+                        }
+                    }
+                }
+                "wallpaper_blur" => {
+                    if let Some(n) = v.as_u64() {
+                        if let Ok(val) = u8::try_from(n) {
+                            if (WALLPAPER_BLUR_MIN..=WALLPAPER_BLUR_MAX).contains(&val) {
+                                out.wallpaper_blur = val;
+                            }
+                        }
+                    }
+                }
+                "wallpaper_grain" => {
+                    if let Some(n) = v.as_u64() {
+                        if let Ok(val) = u8::try_from(n) {
+                            if (WALLPAPER_GRAIN_MIN..=WALLPAPER_GRAIN_MAX).contains(&val) {
+                                out.wallpaper_grain = val;
+                            }
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -466,6 +524,34 @@ pub fn sanitize_file_name(raw: &str) -> String {
     }
 }
 
+/// Chỉ giữ tên file ảnh nền trần, chặn path traversal.
+pub fn sanitize_wallpaper_name(raw: &str) -> String {
+    let base = Path::new(raw.trim())
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    if base.is_empty() || base.starts_with('.') {
+        return String::new();
+    }
+    let ok = base
+        .chars()
+        .all(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | ' '));
+    let has_ext = {
+        let lower = base.to_ascii_lowercase();
+        lower.ends_with(".png")
+            || lower.ends_with(".jpg")
+            || lower.ends_with(".jpeg")
+            || lower.ends_with(".webp")
+            || lower.ends_with(".gif")
+            || lower.ends_with(".bmp")
+    };
+    if ok && has_ext {
+        base.to_string()
+    } else {
+        String::new()
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Đường dẫn + I/O
 // ---------------------------------------------------------------------------
@@ -474,6 +560,19 @@ pub fn sanitize_file_name(raw: &str) -> String {
 /// (`default_data_dir`). Không chứa secret ở lớp này.
 pub fn shell_data_dir() -> PathBuf {
     zalo_app::default_data_dir().unwrap_or_else(|_| std::env::temp_dir().join("zalux-r"))
+}
+
+pub fn wallpaper_dir() -> PathBuf {
+    shell_data_dir().join("wallpapers")
+}
+
+pub fn resolve_wallpaper_path(name: &str) -> Option<PathBuf> {
+    let clean = sanitize_wallpaper_name(name);
+    if clean.is_empty() {
+        None
+    } else {
+        Some(wallpaper_dir().join(clean))
+    }
 }
 
 pub fn window_state_path(dir: &Path) -> PathBuf {
@@ -978,11 +1077,15 @@ mod tests {
             quick_react_default: "/-heart".into(),
             quick_react_bar: default_quick_react_bar(),
             download_dir: String::new(),
+            wallpaper_path: "wallpaper-1.png".into(),
+            wallpaper_opacity: 75,
+            wallpaper_blur: 8,
+            wallpaper_grain: 20,
         };
         let json = serde_json::to_string(&s).unwrap();
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         let obj = v.as_object().unwrap();
-        assert_eq!(obj.len(), 28);
+        assert_eq!(obj.len(), 32);
         assert_eq!(v["theme"], "light");
         assert_eq!(v["lang"], "en");
         assert_eq!(v["font_size"], "125%");
@@ -1005,8 +1108,49 @@ mod tests {
         assert_eq!(v["start_minimized"], true);
         assert_eq!(v["auto_sync_min_interval_hours"], 4);
         assert_eq!(v["last_sync_ms"], 1_700_000_000_000i64);
+        assert_eq!(v["wallpaper_path"], "wallpaper-1.png");
+        assert_eq!(v["wallpaper_opacity"], 75);
+        assert_eq!(v["wallpaper_blur"], 8);
+        assert_eq!(v["wallpaper_grain"], 20);
         let back: ShellSettings = serde_json::from_str(&json).unwrap();
         assert_eq!(back, s);
+    }
+
+    #[test]
+    fn wallpaper_settings_validation_and_sanitize() {
+        assert_eq!(sanitize_wallpaper_name("bg-01.png"), "bg-01.png");
+        assert_eq!(sanitize_wallpaper_name("../../etc/bg.webp"), "bg.webp");
+        assert_eq!(sanitize_wallpaper_name(".hidden.png"), "");
+        assert_eq!(sanitize_wallpaper_name("script.exe"), "");
+        assert_eq!(sanitize_wallpaper_name("bad;name.jpg"), "");
+
+        let legacy: ShellSettings = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+        assert_eq!(legacy.wallpaper_path, "");
+        assert_eq!(legacy.wallpaper_opacity, WALLPAPER_OPACITY_DEFAULT);
+        assert_eq!(legacy.wallpaper_blur, WALLPAPER_BLUR_DEFAULT);
+        assert_eq!(legacy.wallpaper_grain, WALLPAPER_GRAIN_DEFAULT);
+
+        let patched = legacy.merged_with_patch(&serde_json::json!({
+            "wallpaper_path": "/tmp/my-bg.jpg",
+            "wallpaper_opacity": 85,
+            "wallpaper_blur": 12,
+            "wallpaper_grain": 40,
+        }));
+        assert_eq!(patched.wallpaper_path, "my-bg.jpg");
+        assert_eq!(patched.wallpaper_opacity, 85);
+        assert_eq!(patched.wallpaper_blur, 12);
+        assert_eq!(patched.wallpaper_grain, 40);
+
+        let rejected = patched.merged_with_patch(&serde_json::json!({
+            "wallpaper_opacity": 5,
+            "wallpaper_blur": 99,
+            "wallpaper_grain": 150,
+            "wallpaper_path": "evil.sh",
+        }));
+        assert_eq!(rejected.wallpaper_opacity, 85);
+        assert_eq!(rejected.wallpaper_blur, 12);
+        assert_eq!(rejected.wallpaper_grain, 40);
+        assert_eq!(rejected.wallpaper_path, "");
     }
 
     #[test]

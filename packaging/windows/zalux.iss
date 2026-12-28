@@ -3,7 +3,7 @@
 ; seamlessly without Administrator elevation prompts.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.2"
+  #define MyAppVersion "1.0.3"
 #endif
 
 [Setup]
